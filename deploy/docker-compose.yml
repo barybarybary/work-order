@@ -1,0 +1,65 @@
+# ==================== Docker Compose 一键部署 ====================
+# 启动: docker-compose up -d
+# 停止: docker-compose down
+
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: work-order-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: your_password
+      MYSQL_DATABASE: work_order_db
+      MYSQL_CHARSET: utf8mb4
+      MYSQL_COLLATION: utf8mb4_unicode_ci
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    restart: always
+
+  redis:
+    image: redis:7-alpine
+    container_name: work-order-redis
+    command: redis-server --appendonly yes --requirepass your_redis_password
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: always
+
+  backend:
+    build: ../work-order-1
+    container_name: work-order-backend
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/work_order_db?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: your_password
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PASSWORD: your_redis_password
+      SPRING_AI_OPENAI_API_KEY: your_deepseek_key
+    volumes:
+      - upload_data:/data/work-order/upload
+    depends_on:
+      - mysql
+      - redis
+    restart: always
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: work-order-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: always
+
+volumes:
+  mysql_data:
+  redis_data:
+  upload_data:
