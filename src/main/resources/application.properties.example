@@ -1,0 +1,77 @@
+# ==================== 服务端口 ====================
+server.port=8081
+spring.application.name=work-order-1
+
+# 禁用默认安全密码
+spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+
+# ==================== MySQL 数据源配置 ====================
+spring.datasource.url=jdbc:mysql://localhost:3306/work_order_db?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&connectionCollation=utf8mb4_unicode_ci
+spring.datasource.username=root
+spring.datasource.password=YOUR_DB_PASSWORD
+spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
+# HikariCP 连接池
+spring.datasource.hikari.minimum-idle=5
+spring.datasource.hikari.maximum-pool-size=20
+spring.datasource.hikari.idle-timeout=300000
+spring.datasource.hikari.max-lifetime=1200000
+spring.datasource.hikari.connection-timeout=30000
+spring.datasource.hikari.connection-init-sql=SET NAMES utf8mb4
+
+# ==================== JPA 配置 ====================
+spring.jpa.database-platform=org.hibernate.dialect.MySQLDialect
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=true
+spring.jpa.open-in-view=false
+spring.jpa.properties.hibernate.format_sql=true
+
+# 启动时执行 init.sql（建表 + 种子数据，IF NOT EXISTS 保证不冲突）
+spring.sql.init.mode=always
+spring.sql.init.schema-locations=classpath:init.sql
+spring.sql.init.data-locations=
+
+# ==================== Redis 配置 ====================
+spring.data.redis.host=localhost
+spring.data.redis.port=6379
+spring.data.redis.password=
+spring.data.redis.database=0
+spring.data.redis.timeout=5000ms
+spring.data.redis.lettuce.pool.max-active=16
+spring.data.redis.lettuce.pool.max-idle=8
+spring.data.redis.lettuce.pool.min-idle=4
+spring.data.redis.lettuce.pool.max-wait=3000ms
+
+# ==================== Jackson 日期格式 ====================
+spring.jackson.date-format=yyyy-MM-dd HH:mm:ss
+spring.jackson.time-zone=GMT+8
+spring.jackson.default-property-inclusion=non_null
+
+# ==================== 邮箱配置 ====================
+spring.mail.host=smtp.163.com
+spring.mail.port=465
+spring.mail.username=YOUR_EMAIL@163.com
+spring.mail.password=YOUR_EMAIL_AUTH_CODE
+spring.mail.protocol=smtp
+spring.mail.default-encoding=UTF-8
+spring.mail.properties.mail.smtp.auth=true
+spring.mail.properties.mail.smtp.ssl.enable=true
+spring.mail.properties.mail.smtp.starttls.enable=false
+
+# ==================== 日志配置 ====================
+logging.level.com.itheima.workorder1=debug
+logging.level.org.springframework.security=info
+logging.level.org.springframework.data.redis.repository.configuration.RepositoryConfigurationExtensionSupport=warn
+
+# ==================== 文件上传配置 ====================
+upload.mode=local
+upload.local.path=D:/work-order-1/upload
+upload.max-size=5242880
+spring.servlet.multipart.max-file-size=10MB
+spring.servlet.multipart.max-request-size=10MB
+
+# ==================== AI 配置（DeepSeek） ====================
+spring.ai.openai.base-url=https://api.deepseek.com
+spring.ai.openai.api-key=YOUR_DEEPSEEK_API_KEY
+spring.ai.openai.chat.options.model=deepseek-chat
+spring.ai.openai.chat.options.temperature=0.7
+spring.ai.openai.chat.options.max-tokens=2000

@@ -1,0 +1,86 @@
+package com.itheima.workorder1.repository;
+
+import com.itheima.workorder1.entity.WorkOrder;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * 工单 Repository
+ */
+@Repository
+public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long>, JpaSpecificationExecutor<WorkOrder> {
+
+    /** 根据工单编号查询 */
+    Optional<WorkOrder> findByOrderNo(String orderNo);
+
+    /** 根据创建人 ID 分页查询 */
+    Page<WorkOrder> findByCreatorId(Long creatorId, Pageable pageable);
+
+    /** 根据处理人 ID 分页查询 */
+    Page<WorkOrder> findByAssigneeId(Long assigneeId, Pageable pageable);
+
+    /** 根据状态分页查询 */
+    Page<WorkOrder> findByStatus(String status, Pageable pageable);
+
+    /** 根据状态和处理人 ID 分页查询 */
+    Page<WorkOrder> findByStatusAndAssigneeId(String status, Long assigneeId, Pageable pageable);
+
+    // ==================== 看板聚合查询 ====================
+
+    /** 总数 */
+    @Query("SELECT COUNT(w) FROM WorkOrder w")
+    long countAll();
+
+    /** 今日新增 */
+    @Query("SELECT COUNT(w) FROM WorkOrder w WHERE w.createdAt >= :todayStart")
+    long countByCreatedAtAfter(@Param("todayStart") LocalDateTime todayStart);
+
+    /** 按状态统计 */
+    @Query("SELECT COUNT(w) FROM WorkOrder w WHERE w.status = :status")
+    long countByStatus(@Param("status") String status);
+
+    /** 按优先级分组统计 */
+    @Query("SELECT w.priority, COUNT(w) FROM WorkOrder w WHERE w.priority IS NOT NULL GROUP BY w.priority")
+    List<Object[]> countGroupByPriority();
+
+    /** 按类型分组统计 */
+    @Query("SELECT w.type, COUNT(w) FROM WorkOrder w WHERE w.type IS NOT NULL GROUP BY w.type")
+    List<Object[]> countGroupByType();
+
+    /** 近7天每日趋势（MySQL DATE 函数） */
+    @Query(value = "SELECT DATE(created_at) AS dt, COUNT(*) AS cnt FROM work_order " +
+            "WHERE created_at >= :start GROUP BY DATE(created_at) ORDER BY dt",
+            nativeQuery = true)
+    List<Object[]> dailyTrend(@Param("start") LocalDateTime start);
+
+    // ==================== 用户/工程师专属统计 ====================
+
+    /** 我的工单数 */
+    @Query("SELECT COUNT(w) FROM WorkOrder w WHERE w.creatorId = :userId")
+    long countByCreatorId(@Param("userId") Long userId);
+
+    /** 我的待评价数 */
+    @Query("SELECT COUNT(w) FROM WorkOrder w WHERE w.creatorId = :userId AND w.status = 'COMPLETED' AND w.rating IS NULL")
+    long countUnratedByCreatorId(@Param("userId") Long userId);
+
+    /** 工程师处理中数 */
+    @Query("SELECT COUNT(w) FROM WorkOrder w WHERE w.assigneeId = :userId AND w.status = 'PROCESSING'")
+    long countProcessingByAssigneeId(@Param("userId") Long userId);
+
+    /** 工程师已完成数 */
+    @Query("SELECT COUNT(w) FROM WorkOrder w WHERE w.assigneeId = :userId AND w.status = 'COMPLETED'")
+    long countCompletedByAssigneeId(@Param("userId") Long userId);
+
+    /** 工程师平均评分 */
+    @Query("SELECT AVG(w.rating) FROM WorkOrder w WHERE w.assigneeId = :userId AND w.rating IS NOT NULL")
+    Double avgRatingByAssigneeId(@Param("userId") Long userId);
+}

@@ -1,0 +1,279 @@
+package com.itheima.workorder1.service.impl;
+
+import com.itheima.workorder1.common.MailService;
+import com.itheima.workorder1.common.PageResult;
+import com.itheima.workorder1.dto.*;
+import com.itheima.workorder1.entity.User;
+import com.itheima.workorder1.repository.UserRepository;
+import com.itheima.workorder1.service.OperationLogService;
+import com.itheima.workorder1.service.UserService;
+import jakarta.persistence.criteria.Predicate;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * 用户 Service 实现
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class UserServiceImpl implements UserService {
+
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final MailService mailService;
+    private final RedisTemplate<String, Object> redisTemplate;
+    private final OperationLogService operationLogService;
+
+    private static final String TOKEN_PREFIX = "token:";
+    private static final Duration TOKEN_TTL = Duration.ofHours(24);
+
+    @Override
+    @Transactional
+    public void createUser(CreateUserDTO dto) {
+        if (userRepository.existsByUsername(dto.getUsername())) {
+            throw new RuntimeException("用户名已存在: " + dto.getUsername());
+        }
+        if (userRepository.existsByEmail(dto.getEmail())) {
+            throw new RuntimeException("邮箱已被注册: " + dto.getEmail());
+        }
+
+        User user = User.builder()
+                .username(dto.getUsername())
+                .password(passwordEncoder.encode(dto.getPassword()))
+                .email(dto.getEmail())
+                .department(dto.getDepartment())
+                .role(dto.getRole() != null ? dto.getRole() : "USER")
+                .accountStatus("ENABLED")
+                .build();
+
+        user = userRepository.save(user);
+        operationLogService.log(user.getId(), user.getUsername(), "CREATE_USER", "USER", user.getId(), "管理员创建用户: username=" + dto.getUsername() + ", role=" + user.getRole());
+        log.info("管理员创建用户成功: username={}, role={}", user.getUsername(), user.getRole());
+        mailService.sendAccountCreated(dto.getEmail(), dto.getUsername(), dto.getPassword());
+    }
+
+    @Override
+    @Transactional
+    public void changePassword(Long userId, String oldPassword, String newPassword) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("用户不存在"));
+        if (!passwordEncoder.matches(oldPassword, user.getPassword())) {
+            throw new RuntimeException("原密码错误");
+        }
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+        operationLogService.log(userId, user.getUsername(), "CHANGE_PASSWORD", "SYSTEM", null, "用户自助修改密码");
+        log.info("密码修改成功: userId={}", userId);
+    }
+
+    @Override
+    @Transactional
+    public void resetPassword(Long userId, String newPassword) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("用户不存在"));
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+        operationLogService.log(userId, user.getUsername(), "RESET_PASSWORD", "USER", userId, "管理员重置密码");
+        log.info("管理员重置密码: userId={}", userId);
+    }
+
+    @Override
+    public LoginResult login(LoginDTO dto) {
+        String account = dto.getAccount();
+        log.info("登录请求: account={}", account);
+
+        User user = userRepository.findByUsername(account)
+                .or(() -> userRepository.findByEmail(account))
+                .orElseThrow(() -> {
+                    log.warn("登录失败-账号不存在: account={}", account);
+                    return new RuntimeException("用户名或密码错误");
+                });
+
+        log.info("查找到用户: id={}, username={}, status={}",
+                user.getId(), user.getUsername(), user.getAccountStatus());
+
+        if (!"ENABLED".equals(user.getAccountStatus())) {
+            log.warn("登录失败-账号已禁用: username={}", user.getUsername());
+            throw new RuntimeException("账号已被禁用，请联系管理员");
+        }
+
+        if (!passwordEncoder.matches(dto.getPassword(), user.getPassword())) {
+            log.warn("登录失败-密码错误: username={}", user.getUsername());
+            throw new RuntimeException("用户名或密码错误");
+        }
+
+        String token = UUID.randomUUID().toString().replace("-", "");
+        redisTemplate.opsForValue().set(TOKEN_PREFIX + token, user.getId(), TOKEN_TTL);
+
+        operationLogService.log(user.getId(), user.getUsername(), "USER_LOGIN", "SYSTEM", null, "用户登录");
+        log.info("登录成功: username={}", user.getUsername());
+        return new LoginResult(token, UserVO.fromEntity(user));
+    }
+
+    @Override
+    public Long getUserIdByToken(String token) {
+        Object cached = redisTemplate.opsForValue().get(TOKEN_PREFIX + token);
+        if (cached == null) return null;
+        return cached instanceof Integer
+                ? ((Integer) cached).longValue()
+                : (Long) cached;
+    }
+
+    @Override
+    public UserVO findById(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("用户不存在: id=" + userId));
+        return UserVO.fromEntity(user);
+    }
+
+    @Override
+    public UserVO findByUsername(String username) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("用户不存在: " + username));
+        return UserVO.fromEntity(user);
+    }
+
+    @Override
+    public void removeToken(String token) {
+        redisTemplate.delete(TOKEN_PREFIX + token);
+        log.info("Token 已删除");
+    }
+
+    // ==================== 管理员用户管理 ====================
+
+    @Override
+    public PageResult<UserVO> listUsers(int page, int size,
+                                         String keyword, String role, String status) {
+        Specification<User> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            // 关键字搜索：匹配用户名或邮箱
+            if (StringUtils.isNotBlank(keyword)) {
+                String pattern = "%" + keyword + "%";
+                Predicate p1 = cb.like(root.get("username"), pattern);
+                Predicate p2 = cb.like(root.get("email"), pattern);
+                predicates.add(cb.or(p1, p2));
+            }
+
+            // 角色筛选
+            if (StringUtils.isNotBlank(role)) {
+                predicates.add(cb.equal(root.get("role"), role));
+            }
+
+            // 状态筛选
+            if (StringUtils.isNotBlank(status)) {
+                predicates.add(cb.equal(root.get("accountStatus"), status));
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        PageRequest pageable = PageRequest.of(page, size,
+                Sort.by(Sort.Direction.DESC, "createdAt"));
+
+        Page<User> userPage = userRepository.findAll(spec, pageable);
+        Page<UserVO> voPage = userPage.map(UserVO::fromEntity);
+
+        return PageResult.of(voPage);
+    }
+
+    @Override
+    @Transactional
+    public void updateUser(Long userId, UpdateUserDTO dto) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("用户不存在: id=" + userId));
+
+        // 检查邮箱是否被其他用户占用
+        if (userRepository.existsByEmailAndIdNot(dto.getEmail(), userId)) {
+            throw new RuntimeException("邮箱已被其他用户使用: " + dto.getEmail());
+        }
+
+        user.setEmail(dto.getEmail());
+        user.setDepartment(dto.getDepartment());
+        user.setRole(dto.getRole());
+        user.setAccountStatus(dto.getAccountStatus());
+        userRepository.save(user);
+
+        operationLogService.log(userId, user.getUsername(), "UPDATE_USER", "USER", userId, "管理员编辑用户");
+        log.info("管理员编辑用户成功: userId={}", userId);
+    }
+
+    @Override
+    @Transactional
+    public void deleteUser(Long userId) {
+        if (!userRepository.existsById(userId)) {
+            throw new RuntimeException("用户不存在: id=" + userId);
+        }
+        String username = userRepository.findById(userId).map(User::getUsername).orElse(null);
+        userRepository.deleteById(userId);
+        operationLogService.log(null, username, "DELETE_USER", "USER", userId, "管理员删除用户: " + (username != null ? username : userId));
+        log.info("管理员删除用户: userId={}", userId);
+    }
+
+    @Override
+    @Transactional
+    public void toggleUserStatus(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("用户不存在: id=" + userId));
+
+        String newStatus = "ENABLED".equals(user.getAccountStatus())
+                ? "DISABLED" : "ENABLED";
+        user.setAccountStatus(newStatus);
+        userRepository.save(user);
+
+        operationLogService.log(userId, user.getUsername(), "TOGGLE_USER", "USER", userId, "切换用户状态: " + newStatus);
+        log.info("管理员切换用户状态: userId={}, newStatus={}", userId, newStatus);
+    }
+
+    // ==================== 用户自助操作 ====================
+
+    @Override
+    @Transactional
+    public UserVO updateProfile(Long userId, UpdateProfileDTO dto) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("用户不存在"));
+
+        if (dto.getEmail() != null) {
+            if (userRepository.existsByEmailAndIdNot(dto.getEmail(), userId)) {
+                throw new RuntimeException("邮箱已被其他用户使用: " + dto.getEmail());
+            }
+            user.setEmail(dto.getEmail());
+        }
+        if (dto.getPhone() != null) {
+            user.setPhone(dto.getPhone());
+        }
+        if (dto.getAvatar() != null) {
+            user.setAvatar(dto.getAvatar());
+        }
+        if (dto.getDepartment() != null) {
+            user.setDepartment(dto.getDepartment());
+        }
+
+        user = userRepository.save(user);
+        log.info("用户更新个人信息: userId={}", userId);
+        return UserVO.fromEntity(user);
+    }
+
+    @Override
+    public List<UserVO> findEngineers() {
+        return userRepository.findAll().stream()
+                .filter(u -> "ENGINEER".equals(u.getRole()) && "ENABLED".equals(u.getAccountStatus()))
+                .map(UserVO::fromEntity)
+                .toList();
+    }
+}

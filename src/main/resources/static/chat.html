@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>企业服务台 - AI 助手</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f0f2f5;height:100vh;display:flex;justify-content:center;align-items:center}
+/* 登录 */
+.login-card{background:#fff;padding:40px;border-radius:12px;box-shadow:0 2px 16px rgba(0,0,0,.1);width:380px}
+.login-card h2{margin-bottom:24px;text-align:center;color:#1a73e8}
+.login-card input{width:100%;padding:12px;margin-bottom:16px;border:1px solid #ddd;border-radius:8px;font-size:14px;outline:none}
+.login-card input:focus{border-color:#1a73e8}
+.login-card button{width:100%;padding:12px;background:#1a73e8;color:#fff;border:none;border-radius:8px;font-size:16px;cursor:pointer}
+.login-card button:hover{background:#1557b0}
+.login-card .error{color:#e74c3c;margin-top:8px;font-size:13px;text-align:center}
+/* 聊天 */
+.chat-wrap{display:none;width:850px;max-width:95vw;height:90vh;background:#fff;border-radius:12px;box-shadow:0 2px 16px rgba(0,0,0,.1);flex-direction:column}
+.chat-wrap.on{display:flex}
+.chat-top{padding:16px 20px;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center}
+.chat-top h3{font-size:18px;color:#333}
+.chat-top .u{font-size:13px;color:#888}
+.chat-top button{padding:6px 14px;border:1px solid #ddd;background:#fff;border-radius:6px;cursor:pointer;font-size:13px;margin-left:8px}
+.chat-top button:hover{background:#f5f5f5}
+.chat-list{flex:1;overflow-y:auto;padding:20px}
+.chat-list .msg{margin-bottom:16px;display:flex;flex-direction:column}
+.msg.user{align-items:flex-end}.msg.assistant{align-items:flex-start}
+.msg .b{max-width:78%;padding:12px 16px;border-radius:12px;font-size:14px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+.msg.user .b{background:#1a73e8;color:#fff;border-bottom-right-radius:4px}
+.msg.assistant .b{background:#f0f2f5;color:#333;border-bottom-left-radius:4px}
+.msg .t{font-size:11px;color:#999;margin-top:4px}
+.dot{display:inline-block;animation:pulse 1.5s infinite}@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.chat-bar{padding:16px 20px;border-top:1px solid #eee;display:flex;gap:12px;align-items:flex-end}
+.chat-bar textarea{flex:1;padding:12px;border:1px solid #ddd;border-radius:8px;font-size:14px;resize:none;outline:none;min-height:44px;max-height:120px;font-family:inherit}
+.chat-bar textarea:focus{border-color:#1a73e8}
+.chat-bar button{padding:12px 24px;background:#1a73e8;color:#fff;border:none;border-radius:8px;font-size:14px;cursor:pointer;white-space:nowrap}
+.chat-bar button:hover{background:#1557b0}
+.chat-bar button:disabled{background:#ccc;cursor:not-allowed}
+</style>
+</head>
+<body>
+
+<div class="login-card" id="loginBox">
+  <h2>🤖 AI 助手登录</h2>
+  <input id="acct" placeholder="用户名或邮箱" value="admin">
+  <input id="pwd" type="password" placeholder="密码" value="123456">
+  <button onclick="login()">登 录</button>
+  <div class="error" id="err"></div>
+</div>
+
+<div class="chat-wrap" id="chatWrap">
+  <div class="chat-top">
+    <div><h3>🤖 企业服务台 AI 助手</h3><span class="u" id="uInfo"></span></div>
+    <div><button onclick="newChat()">+ 新对话</button><button onclick="logout()">退出</button></div>
+  </div>
+  <div class="chat-list" id="chatList">
+    <div style="text-align:center;color:#bbb;margin-top:120px;font-size:14px">
+      👋 你好！我是"小服"<br><span style="font-size:12px">试试说"我有哪些待处理的工单？"</span>
+    </div>
+  </div>
+  <div class="chat-bar">
+    <textarea id="chatIn" rows="1" placeholder="输入消息，Enter 发送..."></textarea>
+    <button id="sendBtn" onclick="send()">发送</button>
+  </div>
+</div>
+
+<script>
+let token='', convId='', busy=false;
+
+// ========== 登录 ==========
+async function login(){
+  const e=document.getElementById('err'); e.textContent='';
+  try{
+    const r=await fetch('/api/user/login',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({account:document.getElementById('acct').value,password:document.getElementById('pwd').value})});
+    const j=await r.json();
+    if(j.code===200&&j.data){
+      token=j.data.token;
+      document.getElementById('uInfo').textContent=j.data.user.username+' ('+j.data.user.role+') | ';
+      document.getElementById('loginBox').style.display='none';
+      document.getElementById('chatWrap').classList.add('on');
+      newChat();
+    }else e.textContent=j.message||'登录失败';
+  }catch(x){e.textContent='网络错误: '+x.message}
+}
+
+function logout(){
+  token=''; convId='';
+  document.getElementById('loginBox').style.display='';
+  document.getElementById('chatWrap').classList.remove('on');
+  document.getElementById('chatList').innerHTML='<div style="text-align:center;color:#bbb;margin-top:120px;font-size:14px">👋 你好！我是"小服"</div>';
+}
+
+function newChat(){
+  convId='';
+  document.getElementById('chatList').innerHTML='<div style="text-align:center;color:#bbb;margin-top:120px;font-size:14px">🆕 新对话</div>';
+}
+
+// ========== 发送消息 ==========
+function send(){
+  if(busy)return;
+  const inp=document.getElementById('chatIn');
+  const msg=inp.value.trim();
+  if(!msg)return;
+  inp.value=''; inp.style.height='auto';
+
+  // 清空占位
+  const list=document.getElementById('chatList');
+  const ph=list.querySelector('div:first-child');
+  if(ph&&ph.style.textAlign==='center')list.innerHTML='';
+
+  // 用户气泡
+  addBubble('user',msg);
+  // AI 气泡
+  const aiDiv=addBubble('assistant','');
+  const dot=document.createElement('span'); dot.className='dot'; dot.textContent='...';
+  aiDiv.appendChild(dot);
+  scroll();
+
+  busy=true; document.getElementById('sendBtn').disabled=true;
+
+  // 用 XHR 接收 SSE（EventSource 只支持 GET）
+  const xhr=new XMLHttpRequest();
+  xhr.open('POST','/api/ai/chat/stream');
+  xhr.setRequestHeader('Content-Type','application/json');
+  xhr.setRequestHeader('Authorization','Bearer '+token);
+
+  let last=0, full='', eventType='';
+  xhr.onprogress=function(){
+    const chunk=xhr.responseText.substring(last);
+    last=xhr.responseText.length;
+    const frames=chunk.split('\n\n');
+    for(const f of frames){
+      if(!f.trim())continue;
+      eventType=''; let data='';
+      for(const l of f.split('\n')){
+        if(l.startsWith('event:'))eventType=l.substring(6).trim();
+        if(l.startsWith('data:'))data=l.substring(5).trim();
+      }
+      if(eventType==='start'){try{convId=JSON.parse(data).conversationId}catch(e){}}
+      else if(eventType==='chunk'&&data){
+        if(dot.parentNode)dot.remove();
+        full+=data; aiDiv.textContent=full; scroll();
+      }else if(eventType==='done'){try{convId=JSON.parse(data).conversationId}catch(e){}}
+    }
+  };
+  xhr.onloadend=function(){ busy=false; document.getElementById('sendBtn').disabled=false; };
+  xhr.onerror=function(){ if(dot.parentNode)dot.remove(); aiDiv.textContent='请求失败，请重试'; busy=false; document.getElementById('sendBtn').disabled=false; };
+  xhr.send(JSON.stringify({message:msg,conversationId:convId||null}));
+}
+
+function addBubble(role,text){
+  const d=document.createElement('div'); d.className='msg '+role;
+  const b=document.createElement('div'); b.className='b'; b.textContent=text; d.appendChild(b);
+  const t=document.createElement('div'); t.className='t'; t.textContent=new Date().toLocaleTimeString(); d.appendChild(t);
+  document.getElementById('chatList').appendChild(d);
+  return b;
+}
+function scroll(){setTimeout(()=>{const c=document.getElementById('chatList');c.scrollTop=c.scrollHeight},50);}
+
+// 回车发送
+document.getElementById('chatIn').addEventListener('keydown',function(e){
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}
+});
+document.getElementById('chatIn').addEventListener('input',function(){
+  this.style.height='auto'; this.style.height=Math.min(this.scrollHeight,120)+'px';
+});
+</script>
+</body>
+</html>
