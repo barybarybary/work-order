@@ -1,0 +1,30 @@
+# ==================== 企业服务台 systemd 服务 ====================
+# 复制到服务器: /etc/systemd/system/work-order.service
+# 启动: systemctl start work-order
+# 开机自启: systemctl enable work-order
+# 查看状态: systemctl status work-order
+# 查看日志: journalctl -u work-order -f
+
+[Unit]
+Description=企业服务台 - 工单管理系统
+After=network.target mysql.service redis.service
+Wants=mysql.service redis.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/work-order
+ExecStart=/usr/bin/java -jar /opt/work-order/app.jar --spring.profiles.active=prod
+Restart=always
+RestartSec=10
+# 内存限制（按需调整）
+Environment="JAVA_OPTS=-Xms256m -Xmx512m"
+# 敏感信息优先用环境变量
+Environment="SPRING_DATASOURCE_PASSWORD=your_db_password"
+Environment="SPRING_DATA_REDIS_PASSWORD=your_redis_password"
+Environment="SPRING_AI_OPENAI_API_KEY=your_deepseek_key"
+StandardOutput=append:/opt/work-order/app.log
+StandardError=append:/opt/work-order/app-error.log
+
+[Install]
+WantedBy=multi-user.target
