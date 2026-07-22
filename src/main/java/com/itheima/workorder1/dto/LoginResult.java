@@ -11,6 +11,8 @@ import lombok.Data;
 public class LoginResult {
     /** JWT/Token */
     private String token;
+    /** Refresh Token */
+    private String refreshToken;
     /** 用户信息 */
     private UserVO user;
 }

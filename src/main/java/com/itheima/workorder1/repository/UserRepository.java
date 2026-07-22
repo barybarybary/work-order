@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -28,4 +29,7 @@ public interface UserRepository extends JpaRepository<User, Long>,
 
     /** 判断邮箱是否被其他用户占用 */
     boolean existsByEmailAndIdNot(String email, Long id);
+
+    /** 按角色和账号状态查询 */
+    List<User> findByRoleAndAccountStatus(String role, String accountStatus);
 }

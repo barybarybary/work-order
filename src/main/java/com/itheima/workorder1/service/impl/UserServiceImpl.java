@@ -122,7 +122,7 @@ public class UserServiceImpl implements UserService {
 
         operationLogService.log(user.getId(), user.getUsername(), "USER_LOGIN", "SYSTEM", null, "用户登录");
         log.info("登录成功: username={}", user.getUsername());
-        return new LoginResult(token, UserVO.fromEntity(user));
+        return new LoginResult(token, null, UserVO.fromEntity(user));
     }
 
     @Override

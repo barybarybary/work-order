@@ -1,5 +1,6 @@
 package com.itheima.workorder1.dto;
 
+import com.itheima.workorder1.entity.ApprovalAttachment;
 import com.itheima.workorder1.entity.KnowledgeAttachment;
 import com.itheima.workorder1.entity.WorkOrderAttachment;
 import lombok.AllArgsConstructor;
@@ -27,6 +28,10 @@ public class AttachmentVO {
     }
 
     public static AttachmentVO fromKnowledge(KnowledgeAttachment a) {
+        return new AttachmentVO(a.getId(), a.getFileName(), a.getFileUrl(), a.getFileSize(), a.getCreatedAt());
+    }
+
+    public static AttachmentVO fromApproval(ApprovalAttachment a) {
         return new AttachmentVO(a.getId(), a.getFileName(), a.getFileUrl(), a.getFileSize(), a.getCreatedAt());
     }
 }

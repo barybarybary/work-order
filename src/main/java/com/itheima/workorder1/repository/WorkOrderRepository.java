@@ -83,4 +83,36 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long>, Jpa
     /** 工程师平均评分 */
     @Query("SELECT AVG(w.rating) FROM WorkOrder w WHERE w.assigneeId = :userId AND w.rating IS NOT NULL")
     Double avgRatingByAssigneeId(@Param("userId") Long userId);
+
+    // ==================== AI 报表聚合查询 ====================
+
+    @Query("SELECT COUNT(w) FROM WorkOrder w WHERE w.createdAt >= :start AND w.createdAt < :end")
+    long countByCreatedAtBetween(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    @Query("SELECT COUNT(w) FROM WorkOrder w WHERE w.status = :status AND w.createdAt >= :start AND w.createdAt < :end")
+    long countByStatusAndCreatedAtBetween(@Param("status") String status, @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    @Query("SELECT COALESCE(AVG(TIMESTAMPDIFF(MINUTE, w.createdAt, w.completedAt)), 0) FROM WorkOrder w WHERE w.status = 'COMPLETED' AND w.completedAt >= :start AND w.completedAt < :end")
+    Double avgProcessingTimeBetween(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    @Query("SELECT w.type, COUNT(w) FROM WorkOrder w WHERE w.type IS NOT NULL AND w.createdAt >= :start AND w.createdAt < :end GROUP BY w.type")
+    List<Object[]> countGroupByTypeBetween(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    @Query("SELECT w.priority, COUNT(w) FROM WorkOrder w WHERE w.priority IS NOT NULL AND w.createdAt >= :start AND w.createdAt < :end GROUP BY w.priority")
+    List<Object[]> countGroupByPriorityBetween(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    @Query(value = "SELECT DATE(created_at) AS dt, COUNT(*) AS cnt FROM work_order WHERE created_at >= :start AND created_at < :end GROUP BY DATE(created_at) ORDER BY dt", nativeQuery = true)
+    List<Object[]> dailyTrendBetween(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    @Query("SELECT w.assigneeId, COUNT(w), COALESCE(AVG(w.rating), 0) FROM WorkOrder w WHERE w.status = 'COMPLETED' AND w.assigneeId IS NOT NULL AND w.completedAt >= :start AND w.completedAt < :end GROUP BY w.assigneeId ORDER BY COUNT(w) DESC")
+    List<Object[]> engineerRankingBetween(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    @Query("SELECT COUNT(w) FROM WorkOrder w WHERE w.creatorId = :userId AND w.createdAt >= :start AND w.createdAt < :end")
+    long countByCreatorIdAndCreatedAtBetween(@Param("userId") Long userId, @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    @Query("SELECT COUNT(w) FROM WorkOrder w WHERE w.creatorId = :userId AND w.status = :status AND w.createdAt >= :start AND w.createdAt < :end")
+    long countByCreatorIdAndStatusAndCreatedAtBetween(@Param("userId") Long userId, @Param("status") String status, @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    @Query("SELECT COUNT(w) FROM WorkOrder w WHERE w.assigneeId = :userId AND w.status = :status AND w.createdAt >= :start AND w.createdAt < :end")
+    long countByAssigneeIdAndStatusAndCreatedAtBetween(@Param("userId") Long userId, @Param("status") String status, @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 }
