@@ -39,7 +39,10 @@ export const useUserStore = defineStore('user', () => {
     // #region debug-point H3:login-data
     console.log('[DEBUG-H3] 登录原始返回:', { token: data.token, userType: typeof data.user, userKeys: data.user ? Object.keys(data.user) : 'null', roleRaw: data.user?.role || data.role, fullData: data })
     // #endregion
-    token.value = data.token
+    if (data.token) {
+      token.value = data.token
+      localStorage.setItem('token', data.token)
+    }
     // 兼容后端两种返回结构：{ token, user: {...} } 或 { token, role, name, ... }
     const userInfo = normalizeUser(data.user || data)
     user.value = { ...userInfo }
@@ -49,13 +52,10 @@ export const useUserStore = defineStore('user', () => {
     // #region debug-point H3:login-result
     console.log('[DEBUG-H3] 登录后userStore:', { role: user.value.role, name: user.value.name, username: user.value.username, keys: Object.keys(user.value) })
     // #endregion
-    menus.value = data.menus || []
     permissions.value = data.permissions || []
-    localStorage.setItem('token', data.token)
+    // 始终使用前端菜单定义，避免后端返回的菜单不完整
+    menus.value = getMenusByRole(user.value.role)
     localStorage.setItem('user', JSON.stringify(user.value))
-    if (!menus.value.length && user.value.role) {
-      menus.value = getMenusByRole(user.value.role)
-    }
   }
 
   function logout() {
@@ -88,14 +88,12 @@ export const useUserStore = defineStore('user', () => {
 
   function initFromStorage() {
     const storedUser = localStorage.getItem('user')
-    const storedToken = localStorage.getItem('token')
-    if (storedUser && storedToken) {
+    if (storedUser && token.value) {
       try {
         user.value = normalizeUser(JSON.parse(storedUser))
         if (user.value?.role) {
           user.value.role = normalizeRole(user.value.role)
         }
-        token.value = storedToken
         if (user.value?.role && !menus.value.length) {
           menus.value = getMenusByRole(user.value.role)
         }
@@ -106,60 +104,132 @@ export const useUserStore = defineStore('user', () => {
   }
 
   function getMenusByRole(role) {
-    // 三层权限菜单体系（角色值与后端一致：ADMIN/ENGINEER/USER）
     const menus = {
-      // ADMIN - 管理员全部功能
       'ADMIN': [
-        { path: '/', name: '数据看板', icon: 'bar-chart' },
-        { path: '/approval/workbench', name: '审批工作台', icon: 's-check', badge: 'pendingCount' },
-        { path: '/leave', name: '请假管理', icon: 'calendar' },
-        { path: '/expense', name: '报销管理', icon: 'money' },
-        { path: '/travel', name: '出差管理', icon: 'position' },
-        { path: '/overtime', name: '加班管理', icon: 'time' },
-        { path: '/purchase', name: '采购管理', icon: 'shopping-cart' },
-        { path: '/seal', name: '用章管理', icon: 'stamp' },
-        { path: '/announcements', name: '公告管理', icon: 'bell' },
-        { path: '/work-order/submit', name: '提交请求', icon: 'plus' },
-        { path: '/work-order/my', name: '我的事务', icon: 'list' },
-        { path: '/service/rating', name: '服务评价', icon: 'star-on' },
-        { path: '/notifications', name: '消息通知', icon: 'bell' },
-        { path: '/knowledge', name: '知识库', icon: 'reading' },
-        { path: '/engineer/workspace', name: '服务工作台', icon: 'layout' },
-        { path: '/admin/users', name: '用户管理', icon: 'users' },
-        { path: '/admin/work-order-types', name: '服务类型', icon: 'tags' },
-        { path: '/admin/work-orders', name: '事务统筹', icon: 'folder' },
-        { path: '/admin/approval/templates', name: '审批模板', icon: 's-order' },
-        { path: '/admin/system-logs', name: '系统日志', icon: 'file-text' },
-        { path: '/admin/knowledge', name: '知识管理', icon: 'edit' },
-        { path: '/profile', name: '个人中心', icon: 'user' }
+        {
+          name: '工作台', icon: 'Odometer',
+          children: [
+            { path: '/', name: '数据看板', icon: 'DataLine' },
+            { path: '/approval/workbench', name: '审批工作台', icon: 'ListCheck', badge: 'pendingCount' }
+          ]
+        },
+        {
+          name: '人事行政', icon: 'OfficeBuilding',
+          children: [
+            { path: '/leave', name: '请假管理', icon: 'Calendar' },
+            { path: '/expense', name: '报销管理', icon: 'Money' }
+          ]
+        },
+        {
+          name: '信息中心', icon: 'Bell',
+          children: [
+            { path: '/announcements', name: '公告管理', icon: 'Document' },
+            { path: '/notifications', name: '消息通知', icon: 'Message' },
+            { path: '/knowledge', name: '知识库', icon: 'Reading' },
+            { path: '/ai-assistant', name: 'AI助手', icon: 'Cpu' },
+            { path: '/reports/weekly', name: '周报', icon: 'DataAnalysis' }
+          ]
+        },
+        {
+          name: '服务管理', icon: 'Service',
+          children: [
+            { path: '/work-order/submit', name: '提交请求', icon: 'Plus' },
+            { path: '/work-order/my', name: '我的事务', icon: 'Tickets' },
+            { path: '/engineer/workspace', name: '服务工作台', icon: 'Monitor' }
+          ]
+        },
+        {
+          name: '系统管理', icon: 'Setting',
+          children: [
+            { path: '/admin/users', name: '用户管理', icon: 'User' },
+            { path: '/admin/work-order-types', name: '服务类型', icon: 'CollectionTag' },
+            { path: '/admin/work-orders', name: '事务统筹', icon: 'Folder' },
+            { path: '/admin/approval/templates', name: '审批模板', icon: 'DocumentCopy' },
+            { path: '/admin/knowledge', name: '知识管理', icon: 'EditPen' }
+          ]
+        },
+        {
+          name: '个人中心', icon: 'UserFilled',
+          children: [
+            { path: '/profile', name: '个人信息', icon: 'User' }
+          ]
+        }
       ],
-      // ENGINEER - 工程师
       'ENGINEER': [
-        { path: '/', name: '数据看板', icon: 'bar-chart' },
-        { path: '/approval/workbench', name: '审批工作台', icon: 's-check', badge: 'pendingCount' },
-        { path: '/leave', name: '请假记录', icon: 'date' },
-        { path: '/expense', name: '报销记录', icon: 'credit-card' },
-        { path: '/work-order/todo', name: '待处理', icon: 'clock' },
-        { path: '/engineer/workspace', name: '服务工作台', icon: 'layout' },
-        { path: '/profile', name: '个人中心', icon: 'user' }
+        {
+          name: '工作台', icon: 'Odometer',
+          children: [
+            { path: '/', name: '数据看板', icon: 'DataLine' },
+            { path: '/approval/workbench', name: '审批工作台', icon: 'ListCheck', badge: 'pendingCount' }
+          ]
+        },
+        {
+          name: '人事行政', icon: 'OfficeBuilding',
+          children: [
+            { path: '/leave', name: '请假记录', icon: 'Calendar' },
+            { path: '/expense', name: '报销记录', icon: 'Money' }
+          ]
+        },
+        {
+          name: '信息中心', icon: 'Bell',
+          children: [
+            { path: '/notifications', name: '消息通知', icon: 'Message' },
+            { path: '/knowledge', name: '知识库', icon: 'Reading' },
+            { path: '/ai-assistant', name: 'AI助手', icon: 'Cpu' },
+            { path: '/reports/weekly', name: '周报', icon: 'DataAnalysis' }
+          ]
+        },
+        {
+          name: '服务管理', icon: 'Service',
+          children: [
+            { path: '/work-order/todo', name: '待处理', icon: 'Clock' },
+            { path: '/engineer/workspace', name: '服务工作台', icon: 'Monitor' }
+          ]
+        },
+        {
+          name: '个人中心', icon: 'UserFilled',
+          children: [
+            { path: '/profile', name: '个人信息', icon: 'User' }
+          ]
+        }
       ],
-      // USER - 员工
       'USER': [
-        { path: '/', name: '首页', icon: 'house' },
-        { path: '/leave', name: '请假', icon: 'calendar' },
-        { path: '/expense', name: '报销', icon: 'money' },
-        { path: '/travel', name: '出差', icon: 'position' },
-        { path: '/overtime', name: '加班', icon: 'time' },
-        { path: '/purchase', name: '采购', icon: 'shopping-cart' },
-        { path: '/seal', name: '用章', icon: 'stamp' },
-        { path: '/announcements', name: '公告', icon: 'document' },
-        { path: '/approval/workbench', name: '审批工作台', icon: 's-check', badge: 'pendingCount' },
-        { path: '/work-order/submit', name: '提交请求', icon: 'plus' },
-        { path: '/work-order/my', name: '我的事务', icon: 'list' },
-        { path: '/service/rating', name: '服务评价', icon: 'star-on' },
-        { path: '/notifications', name: '消息通知', icon: 'bell' },
-        { path: '/knowledge', name: '知识库', icon: 'reading' },
-        { path: '/profile', name: '个人中心', icon: 'user' }
+        {
+          name: '工作台', icon: 'Odometer',
+          children: [
+            { path: '/', name: '首页', icon: 'HomeFilled' }
+          ]
+        },
+        {
+          name: '人事行政', icon: 'OfficeBuilding',
+          children: [
+            { path: '/leave', name: '请假', icon: 'Calendar' },
+            { path: '/expense', name: '报销', icon: 'Money' }
+          ]
+        },
+        {
+          name: '信息中心', icon: 'Bell',
+          children: [
+            { path: '/announcements', name: '公告', icon: 'Document' },
+            { path: '/notifications', name: '消息通知', icon: 'Message' },
+            { path: '/knowledge', name: '知识库', icon: 'Reading' },
+            { path: '/ai-assistant', name: 'AI助手', icon: 'Cpu' },
+            { path: '/reports/weekly', name: '周报', icon: 'DataAnalysis' }
+          ]
+        },
+        {
+          name: '服务管理', icon: 'Service',
+          children: [
+            { path: '/work-order/submit', name: '提交请求', icon: 'Plus' },
+            { path: '/work-order/my', name: '我的事务', icon: 'Tickets' }
+          ]
+        },
+        {
+          name: '个人中心', icon: 'UserFilled',
+          children: [
+            { path: '/profile', name: '个人信息', icon: 'User' }
+          ]
+        }
       ]
     }
     return menus[role] || []

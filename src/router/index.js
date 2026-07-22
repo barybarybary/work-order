@@ -63,12 +63,6 @@ const routes = [
         meta: { roles: [ROLE_TYPE.USER, ROLE_TYPE.ADMIN] }
       },
       {
-        path: 'service/rating',
-        name: 'ServiceRating',
-        component: () => import('@/views/employee/ServiceRating.vue'),
-        meta: { roles: [ROLE_TYPE.USER, ROLE_TYPE.ADMIN] }
-      },
-      {
         path: 'notifications',
         name: 'Notifications',
         component: () => import('@/views/employee/Notifications.vue'),
@@ -117,12 +111,6 @@ const routes = [
         meta: { roles: [ROLE_TYPE.ADMIN] }
       },
       {
-        path: 'admin/system-logs',
-        name: 'SystemLogs',
-        component: () => import('@/views/admin/SystemLogs.vue'),
-        meta: { roles: [ROLE_TYPE.ADMIN] }
-      },
-      {
         path: 'admin/knowledge',
         name: 'KnowledgeManage',
         component: () => import('@/views/admin/KnowledgeManage.vue'),
@@ -139,13 +127,13 @@ const routes = [
         path: 'approval/workbench',
         name: 'ApprovalWorkbench',
         component: () => import('@/views/approval/Workbench.vue'),
-        meta: { roles: [ROLE_TYPE.USER, ROLE_TYPE.ENGINEER, ROLE_TYPE.ADMIN] }
+        meta: { roles: [ROLE_TYPE.ENGINEER, ROLE_TYPE.ADMIN] }
       },
       {
         path: 'approval/detail/:id',
         name: 'ApprovalDetail',
         component: () => import('@/views/approval/ApprovalDetail.vue'),
-        meta: { roles: [ROLE_TYPE.USER, ROLE_TYPE.ENGINEER, ROLE_TYPE.ADMIN] }
+        meta: { roles: [ROLE_TYPE.ENGINEER, ROLE_TYPE.ADMIN] }
       },
       // ========== 业务模块（Tab合并页） ==========
       {
@@ -160,30 +148,6 @@ const routes = [
         component: () => import('@/views/expense/ExpenseModule.vue'),
         meta: { roles: [ROLE_TYPE.USER, ROLE_TYPE.ENGINEER, ROLE_TYPE.ADMIN] }
       },
-      {
-        path: 'travel',
-        name: 'TravelModule',
-        component: () => import('@/views/travel/TravelModule.vue'),
-        meta: { roles: [ROLE_TYPE.USER, ROLE_TYPE.ENGINEER, ROLE_TYPE.ADMIN] }
-      },
-      {
-        path: 'overtime',
-        name: 'OvertimeModule',
-        component: () => import('@/views/overtime/OvertimeModule.vue'),
-        meta: { roles: [ROLE_TYPE.USER, ROLE_TYPE.ENGINEER, ROLE_TYPE.ADMIN] }
-      },
-      {
-        path: 'purchase',
-        name: 'PurchaseModule',
-        component: () => import('@/views/purchase/PurchaseModule.vue'),
-        meta: { roles: [ROLE_TYPE.USER, ROLE_TYPE.ENGINEER, ROLE_TYPE.ADMIN] }
-      },
-      {
-        path: 'seal',
-        name: 'SealModule',
-        component: () => import('@/views/seal/SealModule.vue'),
-        meta: { roles: [ROLE_TYPE.USER, ROLE_TYPE.ENGINEER, ROLE_TYPE.ADMIN] }
-      },
       // ========== 公告 ==========
       {
         path: 'announcements',
@@ -195,6 +159,12 @@ const routes = [
         path: 'ai-assistant',
         name: 'AiAssistant',
         component: () => import('@/views/employee/AiAssistant.vue'),
+        meta: { roles: [ROLE_TYPE.USER, ROLE_TYPE.ENGINEER, ROLE_TYPE.ADMIN] }
+      },
+      {
+        path: 'reports/weekly',
+        name: 'WeeklyReport',
+        component: () => import('@/views/employee/WeeklyReport.vue'),
         meta: { roles: [ROLE_TYPE.USER, ROLE_TYPE.ENGINEER, ROLE_TYPE.ADMIN] }
       }
     ]
@@ -209,7 +179,7 @@ const router = createRouter({
 router.beforeEach((to, from, next) => {
   const userStore = useUserStore()
   const requiresAuth = to.meta.requiresAuth
-  const isLoggedIn = !!userStore.token
+  const isLoggedIn = userStore.isLoggedIn
 
   if (!requiresAuth) {
     next()
