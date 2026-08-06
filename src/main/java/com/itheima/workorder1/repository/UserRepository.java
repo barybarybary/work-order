@@ -35,4 +35,10 @@ public interface UserRepository extends JpaRepository<User, Long>,
 
     /** 按角色和账号状态查询 */
     List<User> findByRoleAndAccountStatus(String role, String accountStatus);
+
+    /** 查询某租户下的全部用户 */
+    List<User> findByTenantId(Long tenantId);
+
+    /** 统计某租户的用户数 */
+    long countByTenantId(Long tenantId);
 }

@@ -55,6 +55,8 @@ public class SecurityConfig {
                                 "/api/user/captcha",
                                 "/api/auth/login",
                                 "/api/auth/captcha",
+                                "/api/tenant/register",
+                                "/api/tenant/invite/accept",
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**",
                                 "/doc.html",

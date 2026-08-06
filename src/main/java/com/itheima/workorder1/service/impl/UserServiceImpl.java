@@ -162,6 +162,17 @@ public class UserServiceImpl implements UserService {
             throw new RuntimeException("用户名或密码错误");
         }
 
+        // 企业停用校验：停用企业的成员不允许登录
+        if (user.getTenantId() != null) {
+            Tenant tenant = tenantRepository.findById(user.getTenantId())
+                    .orElseThrow(() -> new RuntimeException("企业不存在"));
+            if (!"ACTIVE".equals(tenant.getStatus())) {
+                log.warn("登录失败-企业已停用: username={}, tenantId={}",
+                        user.getUsername(), user.getTenantId());
+                throw new RuntimeException("企业已停用，请联系平台管理员");
+            }
+        }
+
         // 生成 JWT Token（自包含，不依赖 Redis）并存入 Redis 作为 fallback
         String token = jwtUtil.generateToken(user.getId(), user.getRole(), user.getTenantId());
         redisTemplate.opsForValue().set(TOKEN_PREFIX + token, user.getId(), TOKEN_TTL);
