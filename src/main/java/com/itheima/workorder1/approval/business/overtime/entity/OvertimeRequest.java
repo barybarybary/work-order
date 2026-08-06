@@ -1,4 +1,5 @@
 package com.itheima.workorder1.approval.business.overtime.entity;
+import org.hibernate.annotations.Filter;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -19,6 +20,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Entity
 @Table(name = "overtime_request")
+@Filter(name = "tenantFilter", condition = "tenant_id = :tenantId")
 public class OvertimeRequest {
 
     @Id
@@ -50,6 +52,9 @@ public class OvertimeRequest {
     /** 加班原因 */
     @Column(length = 500)
     private String reason;
+
+    /** 租户ID */
+    private Long tenantId;
 
     @CreationTimestamp
     @Column(updatable = false)

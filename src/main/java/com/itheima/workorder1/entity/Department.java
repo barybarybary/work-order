@@ -1,4 +1,5 @@
 package com.itheima.workorder1.entity;
+import org.hibernate.annotations.Filter;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -19,6 +20,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Entity
 @Table(name = "department")
+@Filter(name = "tenantFilter", condition = "tenant_id = :tenantId")
 public class Department {
 
     @Id
@@ -41,6 +43,9 @@ public class Department {
     @Column(length = 10, nullable = false)
     @Builder.Default
     private String status = "ENABLED";
+
+    /** 租户ID */
+    private Long tenantId;
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)

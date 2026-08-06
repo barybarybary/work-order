@@ -1,4 +1,5 @@
 package com.itheima.workorder1.entity;
+import org.hibernate.annotations.Filter;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -19,6 +20,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Entity
 @Table(name = "operation_log")
+@Filter(name = "tenantFilter", condition = "tenant_id = :tenantId")
 public class OperationLog {
 
     /** 主键 */
@@ -81,7 +83,8 @@ public class OperationLog {
     @Column(name = "ip_address", length = 45)
     private String ipAddress;
 
-    /** 创建时间 */
+    /** 租户ID */
+    private Long tenantId;
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;

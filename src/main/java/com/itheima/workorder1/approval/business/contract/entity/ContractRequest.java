@@ -1,4 +1,5 @@
 package com.itheima.workorder1.approval.business.contract.entity;
+import org.hibernate.annotations.Filter;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -17,6 +18,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Entity
 @Table(name = "contract_request")
+@Filter(name = "tenantFilter", condition = "tenant_id = :tenantId")
 public class ContractRequest {
 
     @Id
@@ -58,6 +60,9 @@ public class ContractRequest {
 
     @Column(name = "contract_file", length = 500)
     private String contractFile;
+
+    /** 租户ID */
+    private Long tenantId;
 
     @CreationTimestamp
     @Column(updatable = false)

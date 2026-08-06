@@ -57,9 +57,8 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long>, Jpa
     List<Object[]> countGroupByType();
 
     /** 近7天每日趋势（MySQL DATE 函数） */
-    @Query(value = "SELECT DATE(created_at) AS dt, COUNT(*) AS cnt FROM work_order " +
-            "WHERE created_at >= :start GROUP BY DATE(created_at) ORDER BY dt",
-            nativeQuery = true)
+    @Query("SELECT FUNCTION('DATE', w.createdAt) AS dt, COUNT(w) FROM WorkOrder w " +
+            "WHERE w.createdAt >= :start GROUP BY FUNCTION('DATE', w.createdAt) ORDER BY dt")
     List<Object[]> dailyTrend(@Param("start") LocalDateTime start);
 
     // ==================== 用户/工程师专属统计 ====================
@@ -101,7 +100,9 @@ public interface WorkOrderRepository extends JpaRepository<WorkOrder, Long>, Jpa
     @Query("SELECT w.priority, COUNT(w) FROM WorkOrder w WHERE w.priority IS NOT NULL AND w.createdAt >= :start AND w.createdAt < :end GROUP BY w.priority")
     List<Object[]> countGroupByPriorityBetween(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
-    @Query(value = "SELECT DATE(created_at) AS dt, COUNT(*) AS cnt FROM work_order WHERE created_at >= :start AND created_at < :end GROUP BY DATE(created_at) ORDER BY dt", nativeQuery = true)
+    @Query("SELECT FUNCTION('DATE', w.createdAt) AS dt, COUNT(w) FROM WorkOrder w " +
+            "WHERE w.createdAt >= :start AND w.createdAt < :end " +
+            "GROUP BY FUNCTION('DATE', w.createdAt) ORDER BY dt")
     List<Object[]> dailyTrendBetween(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
     @Query("SELECT w.assigneeId, COUNT(w), COALESCE(AVG(w.rating), 0) FROM WorkOrder w WHERE w.status = 'COMPLETED' AND w.assigneeId IS NOT NULL AND w.completedAt >= :start AND w.completedAt < :end GROUP BY w.assigneeId ORDER BY COUNT(w) DESC")

@@ -1,4 +1,5 @@
 package com.itheima.workorder1.entity;
+import org.hibernate.annotations.Filter;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -19,6 +20,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Entity
 @Table(name = "work_order_type")
+@Filter(name = "tenantFilter", condition = "tenant_id = :tenantId")
 public class WorkOrderType {
 
     /** 主键 */
@@ -56,7 +58,8 @@ public class WorkOrderType {
     @Builder.Default
     private Integer sortOrder = 0;
 
-    /** 创建时间 */
+    /** 租户ID */
+    private Long tenantId;
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;

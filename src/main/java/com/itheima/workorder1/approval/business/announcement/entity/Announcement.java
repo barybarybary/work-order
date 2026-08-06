@@ -1,4 +1,5 @@
 package com.itheima.workorder1.approval.business.announcement.entity;
+import org.hibernate.annotations.Filter;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -17,6 +18,7 @@ import java.time.LocalDateTime;
 @Data @Builder @NoArgsConstructor @AllArgsConstructor
 @Entity
 @Table(name = "announcement")
+@Filter(name = "tenantFilter", condition = "tenant_id = :tenantId")
 public class Announcement {
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -63,4 +65,7 @@ public class Announcement {
 
     @UpdateTimestamp
     private LocalDateTime updatedAt;
+    /** 租户ID */
+    private Long tenantId;
+
 }

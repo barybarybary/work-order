@@ -1,4 +1,5 @@
 package com.itheima.workorder1.entity;
+import org.hibernate.annotations.Filter;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -18,6 +19,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
+@Filter(name = "tenantFilter", condition = "tenant_id = :tenantId")
 @Table(name = "knowledge_like",
        uniqueConstraints = @UniqueConstraint(columnNames = {"article_id", "user_id"}))
 public class KnowledgeLike {
@@ -35,7 +37,8 @@ public class KnowledgeLike {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
-    /** 创建时间 */
+    /** 租户ID */
+    private Long tenantId;
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;

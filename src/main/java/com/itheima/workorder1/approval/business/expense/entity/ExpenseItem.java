@@ -1,4 +1,5 @@
 package com.itheima.workorder1.approval.business.expense.entity;
+import org.hibernate.annotations.Filter;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -19,6 +20,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Entity
 @Table(name = "expense_item")
+@Filter(name = "tenantFilter", condition = "tenant_id = :tenantId")
 public class ExpenseItem {
 
     @Id
@@ -40,6 +42,9 @@ public class ExpenseItem {
     /** 发票/凭证URL */
     @Column(name = "receipt_url", length = 500)
     private String receiptUrl;
+
+    /** 租户ID */
+    private Long tenantId;
 
     @CreationTimestamp
     @Column(updatable = false)

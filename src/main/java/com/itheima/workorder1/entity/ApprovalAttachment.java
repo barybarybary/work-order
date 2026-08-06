@@ -1,4 +1,5 @@
 package com.itheima.workorder1.entity;
+import org.hibernate.annotations.Filter;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -19,6 +20,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Entity
 @Table(name = "approval_attachment")
+@Filter(name = "tenantFilter", condition = "tenant_id = :tenantId")
 public class ApprovalAttachment {
 
     @Id
@@ -42,6 +44,9 @@ public class ApprovalAttachment {
 
     @Column(name = "uploader_id")
     private Long uploaderId;
+
+    /** 租户ID */
+    private Long tenantId;
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)

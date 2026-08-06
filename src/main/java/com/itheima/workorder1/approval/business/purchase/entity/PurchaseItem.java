@@ -1,4 +1,5 @@
 package com.itheima.workorder1.approval.business.purchase.entity;
+import org.hibernate.annotations.Filter;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -19,6 +20,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Entity
 @Table(name = "purchase_item")
+@Filter(name = "tenantFilter", condition = "tenant_id = :tenantId")
 public class PurchaseItem {
 
     @Id
@@ -44,6 +46,9 @@ public class PurchaseItem {
     /** 单价 */
     @Column(name = "unit_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal unitPrice;
+
+    /** 租户ID */
+    private Long tenantId;
 
     @CreationTimestamp
     @Column(updatable = false)

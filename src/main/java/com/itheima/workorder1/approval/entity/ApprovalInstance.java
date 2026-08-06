@@ -1,4 +1,5 @@
 package com.itheima.workorder1.approval.entity;
+import org.hibernate.annotations.Filter;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -20,6 +21,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Entity
 @Table(name = "approval_instance")
+@Filter(name = "tenantFilter", condition = "tenant_id = :tenantId")
 public class ApprovalInstance {
 
     /** 主键 */
@@ -68,7 +70,8 @@ public class ApprovalInstance {
     @Column(name = "completed_at")
     private LocalDateTime completedAt;
 
-    /** 创建时间 */
+    /** 租户ID */
+    private Long tenantId;
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;

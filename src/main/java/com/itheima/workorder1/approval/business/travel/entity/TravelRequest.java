@@ -1,4 +1,5 @@
 package com.itheima.workorder1.approval.business.travel.entity;
+import org.hibernate.annotations.Filter;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -20,6 +21,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Entity
 @Table(name = "travel_request")
+@Filter(name = "tenantFilter", condition = "tenant_id = :tenantId")
 public class TravelRequest {
 
     @Id
@@ -55,6 +57,9 @@ public class TravelRequest {
     /** 出差事由 */
     @Column(length = 500)
     private String reason;
+
+    /** 租户ID */
+    private Long tenantId;
 
     @CreationTimestamp
     @Column(updatable = false)
