@@ -19,6 +19,8 @@ public class SealRequestVO {
     private String fileName;
     private Integer copies;
     private String remark;
+    /** 审批状态（从 ApprovalInstance 同步） */
+    private String status;
     private ApprovalInstanceVO approval;
     private LocalDateTime createdAt;
 

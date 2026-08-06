@@ -33,19 +33,19 @@
       </div>
 
       <!-- 审批流程 -->
-      <div class="section-block" v-if="detail.records && detail.records.length">
+      <div class="section-block" v-if="detail.approval && detail.approval.records && detail.approval.records.length">
         <h4 class="section-title"><i class="el-icon-date"></i> 审批进度</h4>
         <el-timeline>
           <el-timeline-item
-            v-for="record in detail.records"
+            v-for="record in detail.approval.records"
             :key="record.id"
-            :timestamp="record.actionTime || record.createdAt"
+            :timestamp="record.createdAt"
             placement="top"
             :type="recordTimelineType(record)"
             :hollow="!record.action"
           >
             <div class="timeline-content">
-              <strong>{{ record.nodeName || record.approverRole || '审批节点' }}</strong>
+              <strong>第{{ record.nodeOrder }}步</strong>
               <p>审批人：{{ record.approverName || '待指定' }}</p>
               <p v-if="record.action">
                 <el-tag :type="record.action === 'APPROVED' ? 'success' : 'danger'" size="small">
@@ -57,17 +57,6 @@
             </div>
           </el-timeline-item>
         </el-timeline>
-      </div>
-
-      <!-- 附件 -->
-      <div class="section-block" v-if="detail.attachments && detail.attachments.length">
-        <h4 class="section-title"><i class="el-icon-paperclip"></i> 附件</h4>
-        <div class="attachment-list">
-          <div v-for="(file, idx) in detail.attachments" :key="idx" class="attachment-item">
-            <i class="el-icon-document"></i>
-            <span>{{ file.fileName || file }}</span>
-          </div>
-        </div>
       </div>
 
       <!-- 操作区 -->
@@ -82,7 +71,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { getLeaveDetail } from '@/api/leave'
+import { getLeaveDetail } from '@/api/business'
 import { ElMessage } from 'element-plus'
 
 const route = useRoute()

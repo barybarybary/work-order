@@ -23,7 +23,10 @@ public class ExpenseReportVO {
     private String category;
     private BigDecimal totalAmount;
     private String description;
+    /** 审批状态（从 ApprovalInstance 同步） */
+    private String status;
     private List<ExpenseItemVO> items;
+    /** 审批实例详情（仅详情接口填充） */
     private ApprovalInstanceVO approval;
     private LocalDateTime createdAt;
 

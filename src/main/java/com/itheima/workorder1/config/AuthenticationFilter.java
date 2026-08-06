@@ -2,11 +2,11 @@ package com.itheima.workorder1.config;
 
 import com.itheima.workorder1.entity.User;
 import com.itheima.workorder1.repository.UserRepository;
+import com.itheima.workorder1.util.JwtUtil;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -19,21 +19,25 @@ import java.util.Collections;
 import java.util.Optional;
 
 /**
- * 认证过滤器：优先 Session → Token Header → X-User-Id Header
+ * 认证过滤器（JWT 无状态认证）
+ * 流程：Bearer Token → 黑名单检查 → JWT 解析 → Redis fallback → X-User-Id Header
  */
 @Slf4j
 public class AuthenticationFilter extends OncePerRequestFilter {
 
     private final RedisTemplate<String, Object> redisTemplate;
     private final UserRepository userRepository;
+    private final JwtUtil jwtUtil;
 
     private static final String TOKEN_PREFIX = "token:";
-    private static final String SESSION_USER_ID = "userId";
+    private static final String BLACKLIST_PREFIX = "bl:";
 
     public AuthenticationFilter(RedisTemplate<String, Object> redisTemplate,
-                                UserRepository userRepository) {
+                                UserRepository userRepository,
+                                JwtUtil jwtUtil) {
         this.redisTemplate = redisTemplate;
         this.userRepository = userRepository;
+        this.jwtUtil = jwtUtil;
     }
 
     @Override
@@ -42,29 +46,34 @@ public class AuthenticationFilter extends OncePerRequestFilter {
                                     FilterChain chain) throws ServletException, IOException {
         Long userId = null;
 
-        // 1. Session
-        HttpSession session = request.getSession(false);
-        if (session != null && session.getAttribute(SESSION_USER_ID) != null) {
-            userId = (Long) session.getAttribute(SESSION_USER_ID);
-            log.debug("认证来源: Session, userId={}", userId);
-        }
-
-        // 2. Bearer Token (Redis)
-        if (userId == null) {
-            String authHeader = request.getHeader("Authorization");
-            if (authHeader != null && authHeader.startsWith("Bearer ")) {
-                String token = authHeader.substring(7);
-                Object cached = redisTemplate.opsForValue().get(TOKEN_PREFIX + token);
-                if (cached != null) {
-                    userId = cached instanceof Integer
-                            ? ((Integer) cached).longValue()
-                            : (Long) cached;
-                    log.debug("认证来源: Bearer Token, userId={}", userId);
+        // 1. Bearer Token — 优先 JWT 自解析，失败则 Redis 查找（UUID token）
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            String token = authHeader.substring(7);
+            // 检查黑名单（登出撤销的 token）
+            if (Boolean.TRUE.equals(redisTemplate.hasKey(BLACKLIST_PREFIX + token))) {
+                log.debug("Token 已被撤销（黑名单中）");
+            } else {
+                // 先尝试 JWT 解析
+                try {
+                    userId = jwtUtil.getUserId(token);
+                    log.debug("认证来源: JWT Bearer Token, userId={}", userId);
+                } catch (Exception e) {
+                    // JWT 解析失败，尝试 Redis 查找（旧版 UUID token 兼容）
+                    Object cached = redisTemplate.opsForValue().get(TOKEN_PREFIX + token);
+                    if (cached != null) {
+                        userId = cached instanceof Integer
+                                ? ((Integer) cached).longValue()
+                                : (Long) cached;
+                        log.debug("认证来源: Redis Bearer Token, userId={}", userId);
+                    } else {
+                        log.debug("Token 无效: JWT 解析失败且 Redis 中未找到");
+                    }
                 }
             }
         }
 
-        // 3. X-User-Id Header
+        // 2. X-User-Id Header（内部调用 fallback）
         if (userId == null) {
             String userIdHeader = request.getHeader("X-User-Id");
             if (userIdHeader != null) {

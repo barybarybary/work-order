@@ -41,8 +41,8 @@
                 </defs>
               </svg>
             </div>
-            <h1 class="brand-title">企业服务台</h1>
-            <p class="brand-subtitle">Enterprise Service Desk</p>
+            <h1 class="brand-title">企协 OfficeHub</h1>
+            <p class="brand-subtitle">OfficeHub · Smart Collaboration</p>
           </div>
 
           <div class="features">
@@ -105,6 +105,29 @@
               />
             </el-form-item>
 
+            <el-form-item prop="captchaCode">
+              <div class="captcha-row">
+                <el-input
+                  v-model="loginForm.captchaCode"
+                  placeholder="请输入验证码"
+                  size="large"
+                  class="captcha-input"
+                  maxlength="4"
+                  @keyup.enter="handleLogin"
+                />
+                <div class="captcha-img-wrap" @click="fetchCaptcha" :class="{ loading: captchaLoading }">
+                  <img
+                    v-if="captchaImage"
+                    :src="captchaImage"
+                    alt="验证码"
+                    class="captcha-img"
+                  />
+                  <span v-else class="captcha-placeholder">点击加载</span>
+                  <div class="captcha-tip">点击刷新</div>
+                </div>
+              </div>
+            </el-form-item>
+
             <div class="form-options">
               <el-checkbox v-model="loginForm.remember">记住登录状态</el-checkbox>
             </div>
@@ -132,7 +155,7 @@ import { ref, reactive, onMounted, onUnmounted } from 'vue'
 import { User, Lock } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
-import { login } from '@/api/user'
+import { login, getCaptcha } from '@/api/user'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -148,8 +171,28 @@ const loginFormRef = ref(null)
 const loginForm = reactive({
   username: '',
   password: '',
+  captchaKey: '',
+  captchaCode: '',
   remember: false
 })
+
+const captchaImage = ref('')
+const captchaLoading = ref(false)
+
+async function fetchCaptcha() {
+  captchaLoading.value = true
+  try {
+    const data = await getCaptcha()
+    if (data && data.captchaKey && data.captchaImage) {
+      loginForm.captchaKey = data.captchaKey
+      captchaImage.value = data.captchaImage
+    }
+  } catch {
+    ElMessage.warning('验证码加载失败，请点击刷新重试')
+  } finally {
+    captchaLoading.value = false
+  }
+}
 
 const formRules = {
   username: [
@@ -159,6 +202,10 @@ const formRules = {
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' },
     { min: 6, max: 30, message: '密码长度在6到30个字符之间', trigger: 'blur' }
+  ],
+  captchaCode: [
+    { required: true, message: '请输入验证码', trigger: 'blur' },
+    { min: 4, max: 4, message: '验证码为4位字符', trigger: 'blur' }
   ]
 }
 
@@ -177,6 +224,7 @@ function simulateLoading() {
 
 function goToLogin() {
   showWelcome.value = false
+  fetchCaptcha()
 }
 
 function goToWelcome() {
@@ -189,7 +237,12 @@ async function handleLogin() {
     if (!valid) return
     loginLoading.value = true
     try {
-      const data = await login({ account: loginForm.username, password: loginForm.password })
+      const data = await login({
+        account: loginForm.username,
+        password: loginForm.password,
+        captchaKey: loginForm.captchaKey,
+        captchaCode: loginForm.captchaCode
+      })
       if (data && data.token) {
         userStore.login(data)
         if (loginForm.remember) {
@@ -207,6 +260,8 @@ async function handleLogin() {
     } catch (error) {
       const errorMessage = error?.response?.data?.message || error?.message || error || '登录失败，请检查用户名或密码'
       ElMessage.error(errorMessage)
+      // 登录失败后刷新验证码
+      fetchCaptcha()
     } finally {
       loginLoading.value = false
     }
@@ -632,6 +687,72 @@ onMounted(() => {
 :deep(.el-form-item__error) {
   padding-top: 4px;
   font-size: 12px;
+}
+
+/* ====== 验证码 ====== */
+.captcha-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.captcha-input {
+  flex: 1;
+}
+
+.captcha-img-wrap {
+  width: 120px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  overflow: hidden;
+  cursor: pointer;
+  position: relative;
+  border: 1px solid rgba(71, 85, 105, 0.4);
+  background: rgba(15, 23, 42, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.25s ease;
+}
+
+.captcha-img-wrap:hover {
+  border-color: rgba(59, 130, 246, 0.5);
+}
+
+.captcha-img-wrap.loading {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.captcha-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.captcha-placeholder {
+  color: #64748b;
+  font-size: 12px;
+  user-select: none;
+}
+
+.captcha-tip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.65);
+  color: #e2e8f0;
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+
+.captcha-img-wrap:hover .captcha-tip {
+  opacity: 1;
 }
 
 /* ====== 响应式 ====== */

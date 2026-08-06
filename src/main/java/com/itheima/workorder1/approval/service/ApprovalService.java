@@ -4,6 +4,9 @@ import com.itheima.workorder1.approval.dto.*;
 import com.itheima.workorder1.common.PageResult;
 import org.springframework.data.domain.Pageable;
 
+import java.util.Map;
+import java.util.Set;
+
 /**
  * 审批服务接口（用户端）
  */
@@ -32,4 +35,7 @@ public interface ApprovalService {
 
     /** 审批驳回 */
     ApprovalRecordVO reject(Long recordId, ApprovalActionDTO dto, Long approverId);
+
+    /** 批量查询审批实例状态（contract 模块用） */
+    Map<Long, String> findStatusByInstanceIds(Set<Long> instanceIds);
 }

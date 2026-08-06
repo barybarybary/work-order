@@ -28,6 +28,7 @@
 
       <el-table :data="list" border v-loading="loading" empty-text="暂无请假记录">
         <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column v-if="isAdmin" prop="applicantName" label="申请人" width="100" />
         <el-table-column label="请假类型" width="110" align="center">
           <template #default="{ row }">
             <el-tag :type="typeTagType(row.leaveType)" size="small">{{ typeLabel(row.leaveType) }}</el-tag>
@@ -73,10 +74,14 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
-import { getLeaveRequests } from '@/api/leave'
+import { ref, reactive, onMounted, computed } from 'vue'
+import { getLeaveRequests } from '@/api/business'
 import { extractList, extractTotal } from '@/utils/format'
 import { ElMessage } from 'element-plus'
+import { useUserStore } from '@/store/user'
+
+const userStore = useUserStore()
+const isAdmin = computed(() => userStore.user?.role === 'ADMIN')
 
 const loading = ref(false)
 const list = ref([])

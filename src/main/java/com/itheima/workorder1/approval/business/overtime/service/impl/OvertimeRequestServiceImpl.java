@@ -7,17 +7,25 @@ import com.itheima.workorder1.approval.business.overtime.repository.OvertimeRequ
 import com.itheima.workorder1.approval.business.overtime.service.OvertimeRequestService;
 import com.itheima.workorder1.approval.dto.ApprovalInstanceVO;
 import com.itheima.workorder1.approval.dto.SubmitApprovalDTO;
+import com.itheima.workorder1.approval.entity.ApprovalInstance;
+import com.itheima.workorder1.approval.repository.ApprovalInstanceRepository;
 import com.itheima.workorder1.approval.service.ApprovalService;
 import com.itheima.workorder1.common.PageResult;
 import com.itheima.workorder1.entity.User;
 import com.itheima.workorder1.repository.UserRepository;
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j @Service @RequiredArgsConstructor
@@ -25,6 +33,7 @@ public class OvertimeRequestServiceImpl implements OvertimeRequestService {
 
     private final OvertimeRequestRepository repository;
     private final ApprovalService approvalService;
+    private final ApprovalInstanceRepository approvalInstanceRepository;
     private final UserRepository userRepository;
 
     @Override @Transactional
@@ -53,10 +62,33 @@ public class OvertimeRequestServiceImpl implements OvertimeRequestService {
     @Override
     public PageResult<OvertimeRequestVO> findMyOvertimes(Long applicantId, Pageable pageable) {
         Page<OvertimeRequest> page = repository.findByApplicantIdOrderByCreatedAtDesc(applicantId, pageable);
-        Map<Long, String> names = userRepository.findAllById(
-                page.map(OvertimeRequest::getApplicantId).toSet()).stream()
-                .collect(Collectors.toMap(User::getId, User::getUsername, (a, b) -> a));
-        return PageResult.of(page.map(r -> { OvertimeRequestVO vo = OvertimeRequestVO.fromEntity(r); vo.setApplicantName(names.get(r.getApplicantId())); return vo; }));
+        return toVOPage(page);
+    }
+
+    @Override
+    public PageResult<OvertimeRequestVO> findAllOvertimes(Pageable pageable, String keyword, String status) {
+        Specification<OvertimeRequest> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (StringUtils.isNotBlank(status)) {
+                List<Long> statusIds = approvalInstanceRepository.findIdsByStatus(status);
+                if (!statusIds.isEmpty()) predicates.add(root.get("approvalInstanceId").in(statusIds));
+                else return cb.disjunction();
+            }
+            if (StringUtils.isNotBlank(keyword)) {
+                String pattern = "%" + keyword + "%";
+                Predicate reasonLike = cb.like(root.get("reason"), pattern);
+                List<Long> matchedUserIds = userRepository.findByUsernameContaining(keyword).stream()
+                        .map(User::getId).collect(Collectors.toList());
+                if (!matchedUserIds.isEmpty()) {
+                    predicates.add(cb.or(reasonLike, root.get("applicantId").in(matchedUserIds)));
+                } else {
+                    predicates.add(reasonLike);
+                }
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+        Page<OvertimeRequest> page = repository.findAll(spec, pageable);
+        return toVOPage(page);
     }
 
     @Override
@@ -66,5 +98,20 @@ public class OvertimeRequestServiceImpl implements OvertimeRequestService {
         userRepository.findById(entity.getApplicantId()).ifPresent(u -> { vo.setApplicantName(u.getUsername()); vo.setApplicantDepartment(u.getDepartment()); });
         vo.setApproval(approvalService.findById(entity.getApprovalInstanceId(), currentUserId));
         return vo;
+    }
+
+    private PageResult<OvertimeRequestVO> toVOPage(Page<OvertimeRequest> page) {
+        Set<Long> userIds = page.getContent().stream().map(OvertimeRequest::getApplicantId).collect(Collectors.toSet());
+        Map<Long, String> userNames = userRepository.findAllById(userIds).stream()
+                .collect(Collectors.toMap(User::getId, User::getUsername, (a, b) -> a));
+        Set<Long> approvalIds = page.getContent().stream().map(OvertimeRequest::getApprovalInstanceId).collect(Collectors.toSet());
+        Map<Long, String> statuses = approvalInstanceRepository.findAllById(approvalIds).stream()
+                .collect(Collectors.toMap(ApprovalInstance::getId, ApprovalInstance::getStatus, (a, b) -> a));
+        return PageResult.of(page.map(r -> {
+            OvertimeRequestVO vo = OvertimeRequestVO.fromEntity(r);
+            vo.setApplicantName(userNames.getOrDefault(r.getApplicantId(), "未知"));
+            vo.setStatus(statuses.getOrDefault(r.getApprovalInstanceId(), "DRAFT"));
+            return vo;
+        }));
     }
 }

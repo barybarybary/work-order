@@ -231,7 +231,7 @@ async function loadDashboard() {
     // 更新统计数据 - 使用 DashboardVO 工程师专属字段
     stats.total = dashboardData.myProcessingCount + dashboardData.myCompletedCount || 0
     stats.pending = dashboardData.myProcessingCount || 0
-    stats.processing = dashboardData.processingCount || 0
+    stats.processing = dashboardData.myProcessingCount || 0
     stats.completed = dashboardData.myCompletedCount || 0
     const totalProcessed = (dashboardData.myProcessingCount || 0) + (dashboardData.myCompletedCount || 0)
     stats.completionRate = totalProcessed > 0 ? Math.round(dashboardData.myCompletedCount / totalProcessed * 100) : 0

@@ -1,5 +1,10 @@
 import service from './api'
 
+/** 获取图形验证码 */
+export function getCaptcha() {
+  return service.get('/user/captcha')
+}
+
 export function login(data) {
   return service.post('/user/login', data)
 }

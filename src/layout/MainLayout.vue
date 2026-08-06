@@ -4,7 +4,7 @@
       <div class="sidebar-header">
         <div class="logo" v-if="!sidebarCollapsed">
           <i class="el-icon-headset"></i>
-          <span>企业服务台</span>
+          <span>企协 OfficeHub</span>
         </div>
         <i class="el-icon-headset logo-icon" v-else></i>
       </div>
@@ -430,7 +430,7 @@ function skipGuide() {
 function finishGuide() {
   guideVisible.value = false
   localStorage.setItem('guideCompleted', 'true')
-  ElMessage.success('欢迎使用企业服务台！')
+  ElMessage.success('欢迎使用企协 OfficeHub！')
 }
 
 function getHighlightStyle(selector) {

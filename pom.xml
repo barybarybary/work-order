@@ -11,8 +11,8 @@
     <groupId>com.itheima</groupId>
     <artifactId>work-order-1</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>事通-智慧办公</name>
-    <description>事通 - 企业智慧办公协作平台</description>
+    <name>企协 OfficeHub</name>
+    <description>企协 OfficeHub - 企业协作办公平台</description>
     <url/>
     <licenses>
         <license/>

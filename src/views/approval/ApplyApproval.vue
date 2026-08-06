@@ -240,7 +240,7 @@ async function handleSubmit() {
     const payload = {
       templateId: selectedTemplate.value.id,
       title: formData.title,
-      formData: formData.formData
+      formData: JSON.stringify(formData.formData)
     }
     const result = await submitInstance(payload)
     ElMessage.success('审批申请已提交')

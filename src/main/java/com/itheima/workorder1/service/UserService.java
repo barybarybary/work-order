@@ -62,4 +62,7 @@ public interface UserService {
 
     /** 查询所有启用的工程师列表（供工单分配使用） */
     List<UserVO> findEngineers();
+
+    /** 生成图形验证码 */
+    CaptchaVO generateCaptcha();
 }

@@ -1,6 +1,8 @@
 package com.itheima.workorder1.approval.controller;
 
 import com.itheima.workorder1.approval.dto.*;
+import com.itheima.workorder1.approval.entity.ApprovalTemplate;
+import com.itheima.workorder1.approval.repository.ApprovalTemplateRepository;
 import com.itheima.workorder1.approval.service.ApprovalService;
 import com.itheima.workorder1.common.PageResult;
 import com.itheima.workorder1.common.Result;
@@ -13,6 +15,11 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
 /**
  * 审批控制器（用户端）
  * API 前缀: /api/approval
@@ -24,6 +31,7 @@ import org.springframework.web.bind.annotation.*;
 public class ApprovalController {
 
     private final ApprovalService approvalService;
+    private final ApprovalTemplateRepository templateRepository;
 
     /** 从认证信息中提取当前用户ID */
     private Long currentUserId(Authentication auth) {
@@ -96,5 +104,19 @@ public class ApprovalController {
                                             @RequestBody ApprovalActionDTO dto,
                                             Authentication authentication) {
         return Result.ok(approvalService.reject(id, dto, currentUserId(authentication)));
+    }
+
+    /** 获取可用模板列表（供业务模块选择模板） */
+    @GetMapping("/templates")
+    public Result<List<Map<String, Object>>> availableTemplates() {
+        List<Map<String, Object>> templates = templateRepository.findByStatusOrderByCreatedAtDesc("ENABLED")
+                .stream().map(t -> {
+                    Map<String, Object> m = new java.util.HashMap<>();
+                    m.put("id", t.getId());
+                    m.put("name", t.getName());
+                    m.put("category", t.getCategory());
+                    return m;
+                }).collect(Collectors.toList());
+        return Result.ok(templates);
     }
 }

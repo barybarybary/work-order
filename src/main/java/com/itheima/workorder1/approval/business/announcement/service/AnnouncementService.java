@@ -8,6 +8,8 @@ import org.springframework.data.domain.Pageable;
 public interface AnnouncementService {
     /** 保存草稿 */
     AnnouncementVO saveDraft(AnnouncementDTO dto, Long publisherId);
+    /** 更新草稿 */
+    AnnouncementVO updateDraft(Long id, AnnouncementDTO dto, Long publisherId);
     /** 提交审批（从草稿提交，或直接提交） */
     AnnouncementVO submitForApproval(Long id, Long templateId, Long publisherId);
     /** 发布（审批通过后回调或手动发布） */

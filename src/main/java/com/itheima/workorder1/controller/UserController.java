@@ -7,7 +7,6 @@ import com.itheima.workorder1.service.WorkOrderTypeService;
 
 import java.util.List;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,7 +14,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * 用户 Controller（登录 / 登出 / 个人信息 / 修改密码）
+ * 用户 Controller（JWT 无状态认证：登录 / 登出 / 个人信息 / 修改密码）
  */
 @Slf4j
 @RestController
@@ -26,36 +25,22 @@ public class UserController {
     private final UserService userService;
     private final WorkOrderTypeService workOrderTypeService;
 
-    private static final String SESSION_USER_ID = "userId";
-
-    /** 用户登录（Session + Token 双写） */
+    /** 用户登录（JWT 无状态认证） */
     @PostMapping("/login")
-    public Result<LoginResult> login(@Valid @RequestBody LoginDTO dto,
-                                     HttpServletRequest request) {
+    public Result<LoginResult> login(@Valid @RequestBody LoginDTO dto) {
         LoginResult result = userService.login(dto);
-
-        HttpSession session = request.getSession(true);
-        session.setAttribute(SESSION_USER_ID, result.getUser().getId());
-        session.setMaxInactiveInterval(24 * 60 * 60);
-
-        log.info("Session 已创建: sessionId={}, userId={}",
-                session.getId(), result.getUser().getId());
+        log.info("用户登录成功: userId={}, username={}",
+                result.getUser().getId(), result.getUser().getUsername());
         return Result.ok("登录成功", result);
     }
 
-    /** 用户登出 */
+    /** 用户登出（JWT 加入黑名单） */
     @PostMapping("/logout")
     public Result<Void> logout(HttpServletRequest request) {
-        HttpSession session = request.getSession(false);
-        if (session != null) {
-            session.invalidate();
-        }
-
         String authHeader = request.getHeader("Authorization");
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             userService.removeToken(authHeader.substring(7));
         }
-
         return Result.okMsg("已退出登录");
     }
 
@@ -105,5 +90,12 @@ public class UserController {
     public Result<List<WorkOrderTypeVO>> myWorkOrderTypes(Authentication authentication) {
         Long userId = (Long) authentication.getPrincipal();
         return Result.ok(workOrderTypeService.findByUserDept(userId));
+    }
+
+    /** 获取图形验证码 */
+    @GetMapping("/captcha")
+    public Result<CaptchaVO> captcha() {
+        CaptchaVO vo = userService.generateCaptcha();
+        return Result.ok(vo);
     }
 }

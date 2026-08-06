@@ -118,6 +118,7 @@ export const useUserStore = defineStore('user', () => {
         { path: '/overtime', name: '加班管理', icon: 'time' },
         { path: '/purchase', name: '采购管理', icon: 'shopping-cart' },
         { path: '/seal', name: '用章管理', icon: 'stamp' },
+        { path: '/contract', name: '合同管理', icon: 'document' },
         { path: '/announcements', name: '公告管理', icon: 'bell' },
         { path: '/work-order/submit', name: '提交请求', icon: 'plus' },
         { path: '/work-order/my', name: '我的事务', icon: 'list' },
@@ -139,6 +140,7 @@ export const useUserStore = defineStore('user', () => {
         { path: '/approval/workbench', name: '审批工作台', icon: 's-check', badge: 'pendingCount' },
         { path: '/leave', name: '请假记录', icon: 'date' },
         { path: '/expense', name: '报销记录', icon: 'credit-card' },
+        { path: '/contract', name: '合同记录', icon: 'document' },
         { path: '/work-order/todo', name: '待处理', icon: 'clock' },
         { path: '/engineer/workspace', name: '服务工作台', icon: 'layout' },
         { path: '/profile', name: '个人中心', icon: 'user' }
@@ -152,6 +154,7 @@ export const useUserStore = defineStore('user', () => {
         { path: '/overtime', name: '加班', icon: 'time' },
         { path: '/purchase', name: '采购', icon: 'shopping-cart' },
         { path: '/seal', name: '用章', icon: 'stamp' },
+        { path: '/contract', name: '合同', icon: 'document' },
         { path: '/announcements', name: '公告', icon: 'document' },
         { path: '/approval/workbench', name: '审批工作台', icon: 's-check', badge: 'pendingCount' },
         { path: '/work-order/submit', name: '提交请求', icon: 'plus' },

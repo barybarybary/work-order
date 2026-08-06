@@ -1,4 +1,4 @@
-# ==================== 企业服务台 systemd 服务 ====================
+# ==================== 企协 OfficeHub systemd 服务 ====================
 # 复制到服务器: /etc/systemd/system/work-order.service
 # 启动: systemctl start work-order
 # 开机自启: systemctl enable work-order
@@ -6,7 +6,7 @@
 # 查看日志: journalctl -u work-order -f
 
 [Unit]
-Description=企业服务台 - 工单管理系统
+Description=企协 OfficeHub - 工单管理系统
 After=network.target mysql.service redis.service
 Wants=mysql.service redis.service
 

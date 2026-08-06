@@ -685,4 +685,11 @@ public class ApprovalServiceImpl implements ApprovalService {
         return new PageResult<>(pageable.getPageNumber(), pageable.getPageSize(),
                 (long) totalSize, totalPages, pageContent);
     }
+
+    @Override
+    public Map<Long, String> findStatusByInstanceIds(Set<Long> instanceIds) {
+        if (instanceIds == null || instanceIds.isEmpty()) return Collections.emptyMap();
+        return instanceRepository.findAllById(instanceIds).stream()
+                .collect(Collectors.toMap(ApprovalInstance::getId, ApprovalInstance::getStatus, (a, b) -> a));
+    }
 }

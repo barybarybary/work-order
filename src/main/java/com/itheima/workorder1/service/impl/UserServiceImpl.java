@@ -7,6 +7,7 @@ import com.itheima.workorder1.entity.User;
 import com.itheima.workorder1.repository.UserRepository;
 import com.itheima.workorder1.service.OperationLogService;
 import com.itheima.workorder1.service.UserService;
+import com.itheima.workorder1.util.JwtUtil;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,10 +21,16 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.imageio.ImageIO;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * 用户 Service 实现
@@ -38,9 +45,14 @@ public class UserServiceImpl implements UserService {
     private final MailService mailService;
     private final RedisTemplate<String, Object> redisTemplate;
     private final OperationLogService operationLogService;
+    private final JwtUtil jwtUtil;
 
     private static final String TOKEN_PREFIX = "token:";
+    private static final String BLACKLIST_PREFIX = "bl:";
+    private static final String CAPTCHA_PREFIX = "captcha:";
     private static final Duration TOKEN_TTL = Duration.ofHours(24);
+    private static final Duration CAPTCHA_TTL = Duration.ofMinutes(5);
+    private static final String CAPTCHA_CHARS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
     @Override
     @Transactional
@@ -97,6 +109,25 @@ public class UserServiceImpl implements UserService {
         String account = dto.getAccount();
         log.info("登录请求: account={}", account);
 
+        // 验证码校验
+        String captchaKey = dto.getCaptchaKey();
+        String captchaCode = dto.getCaptchaCode();
+        if (captchaKey != null && !captchaKey.isBlank()) {
+            if (captchaCode == null || captchaCode.isBlank()) {
+                throw new RuntimeException("请输入验证码");
+            }
+            String redisKey = CAPTCHA_PREFIX + captchaKey;
+            Object stored = redisTemplate.opsForValue().get(redisKey);
+            if (stored == null) {
+                throw new RuntimeException("验证码已过期，请刷新后重试");
+            }
+            if (!stored.toString().equalsIgnoreCase(captchaCode.trim())) {
+                throw new RuntimeException("验证码错误");
+            }
+            // 验证码一次性使用，校验后删除
+            redisTemplate.delete(redisKey);
+        }
+
         User user = userRepository.findByUsername(account)
                 .or(() -> userRepository.findByEmail(account))
                 .orElseThrow(() -> {
@@ -117,7 +148,8 @@ public class UserServiceImpl implements UserService {
             throw new RuntimeException("用户名或密码错误");
         }
 
-        String token = UUID.randomUUID().toString().replace("-", "");
+        // 生成 JWT Token（自包含，不依赖 Redis）并存入 Redis 作为 fallback
+        String token = jwtUtil.generateToken(user.getId(), user.getRole());
         redisTemplate.opsForValue().set(TOKEN_PREFIX + token, user.getId(), TOKEN_TTL);
 
         operationLogService.log(user.getId(), user.getUsername(), "USER_LOGIN", "SYSTEM", null, "用户登录");
@@ -150,8 +182,20 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public void removeToken(String token) {
+        // 删除旧版 Redis key
         redisTemplate.delete(TOKEN_PREFIX + token);
-        log.info("Token 已删除");
+        // JWT 黑名单：将 token 加入黑名单，有效期 = JWT 剩余有效时间
+        try {
+            io.jsonwebtoken.Claims claims = jwtUtil.parseToken(token);
+            long remaining = claims.getExpiration().getTime() - System.currentTimeMillis();
+            if (remaining > 0) {
+                redisTemplate.opsForValue().set(
+                        BLACKLIST_PREFIX + token, "1", Duration.ofMillis(remaining));
+            }
+        } catch (Exception e) {
+            log.debug("登出时解析 token 失败（可能已过期）: {}", e.getMessage());
+        }
+        log.info("Token 已删除并加入黑名单");
     }
 
     // ==================== 管理员用户管理 ====================
@@ -275,5 +319,57 @@ public class UserServiceImpl implements UserService {
                 .filter(u -> "ENGINEER".equals(u.getRole()) && "ENABLED".equals(u.getAccountStatus()))
                 .map(UserVO::fromEntity)
                 .toList();
+    }
+
+    @Override
+    public CaptchaVO generateCaptcha() {
+        String captchaKey = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        String code = generateRandomCode(4);
+        redisTemplate.opsForValue().set(CAPTCHA_PREFIX + captchaKey, code, CAPTCHA_TTL);
+        String base64Image = generateCaptchaImage(code);
+        return new CaptchaVO(captchaKey, base64Image);
+    }
+
+    private String generateRandomCode(int length) {
+        StringBuilder sb = new StringBuilder(length);
+        for (int i = 0; i < length; i++) {
+            int idx = ThreadLocalRandom.current().nextInt(CAPTCHA_CHARS.length());
+            sb.append(CAPTCHA_CHARS.charAt(idx));
+        }
+        return sb.toString();
+    }
+
+    private String generateCaptchaImage(String code) {
+        int width = 120, height = 44;
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        g.setColor(new Color(245, 247, 250));
+        g.fillRect(0, 0, width, height);
+        g.setColor(new Color(200, 210, 220));
+        for (int i = 0; i < 5; i++) {
+            int x1 = ThreadLocalRandom.current().nextInt(width);
+            int y1 = ThreadLocalRandom.current().nextInt(height);
+            int x2 = ThreadLocalRandom.current().nextInt(width);
+            int y2 = ThreadLocalRandom.current().nextInt(height);
+            g.drawLine(x1, y1, x2, y2);
+        }
+        g.setFont(new Font("Arial", Font.BOLD, 24));
+        for (int i = 0; i < code.length(); i++) {
+            g.setColor(new Color(
+                    ThreadLocalRandom.current().nextInt(80),
+                    ThreadLocalRandom.current().nextInt(120),
+                    ThreadLocalRandom.current().nextInt(180)));
+            int x = 18 + i * 22 + ThreadLocalRandom.current().nextInt(6);
+            int y = 30 + ThreadLocalRandom.current().nextInt(8);
+            g.drawString(String.valueOf(code.charAt(i)), x, y);
+        }
+        g.dispose();
+        try (ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+            ImageIO.write(image, "PNG", bos);
+            return "data:image/png;base64," + Base64.getEncoder().encodeToString(bos.toByteArray());
+        } catch (Exception e) {
+            log.error("生成验证码图片失败", e);
+            throw new RuntimeException("验证码生成失败");
+        }
     }
 }

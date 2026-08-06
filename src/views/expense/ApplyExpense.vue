@@ -6,21 +6,25 @@
       </template>
 
       <el-form ref="formRef" :model="form" :rules="rules" label-width="120px" size="default" style="max-width: 760px">
-        <el-form-item label="报销类型" prop="expenseType">
-          <el-select v-model="form.expenseType" placeholder="请选择报销类型" style="width: 100%">
+        <el-form-item label="审批模板" prop="templateId">
+          <el-select v-model="form.templateId" placeholder="请选择审批模板" style="width: 100%">
+            <el-option v-for="t in templates" :key="t.id" :label="t.name" :value="t.id" />
+          </el-select>
+        </el-form-item>
+
+        <el-form-item label="报销类型" prop="category">
+          <el-select v-model="form.category" placeholder="请选择报销类型" style="width: 100%">
             <el-option label="差旅费" value="TRAVEL" />
             <el-option label="交通费" value="TRANSPORT" />
-            <el-option label="餐饮费" value="MEAL" />
             <el-option label="办公用品" value="OFFICE" />
-            <el-option label="业务招待" value="ENTERTAINMENT" />
-            <el-option label="培训费用" value="TRAINING" />
+            <el-option label="招待费" value="ENTERTAIN" />
             <el-option label="其他" value="OTHER" />
           </el-select>
         </el-form-item>
 
-        <el-form-item label="报销金额" prop="amount">
+        <el-form-item label="报销金额" prop="totalAmount">
           <el-input-number
-            v-model="form.amount"
+            v-model="form.totalAmount"
             :min="0"
             :precision="2"
             :step="100"
@@ -29,16 +33,6 @@
             style="width: 260px"
           />
           <span class="unit-label">元</span>
-        </el-form-item>
-
-        <el-form-item label="发生日期" prop="expenseDate">
-          <el-date-picker
-            v-model="form.expenseDate"
-            type="date"
-            placeholder="选择费用发生日期"
-            value-format="YYYY-MM-DD"
-            style="width: 100%"
-          />
         </el-form-item>
 
         <el-form-item label="费用说明" prop="description">
@@ -61,14 +55,9 @@
                   <el-input v-model="row.itemName" placeholder="如：机票" size="small" />
                 </template>
               </el-table-column>
-              <el-table-column prop="itemAmount" label="金额(元)" width="130">
+              <el-table-column prop="amount" label="金额(元)" width="130">
                 <template #default="{ row }">
-                  <el-input-number v-model="row.itemAmount" :min="0" :precision="2" size="small" controls-position="right" style="width: 110px" />
-                </template>
-              </el-table-column>
-              <el-table-column prop="remark" label="备注" min-width="150">
-                <template #default="{ row }">
-                  <el-input v-model="row.remark" placeholder="备注" size="small" />
+                  <el-input-number v-model="row.amount" :min="0" :precision="2" size="small" controls-position="right" style="width: 110px" />
                 </template>
               </el-table-column>
               <el-table-column label="操作" width="70" align="center">
@@ -111,35 +100,41 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { submitExpenseReport } from '@/api/expense'
+import { submitExpenseReport } from '@/api/business'
+import { getAvailableTemplates } from '@/api/approval'
 import { ElMessage } from 'element-plus'
 
 const router = useRouter()
 const formRef = ref(null)
 const submitting = ref(false)
 const fileList = ref([])
+const templates = ref([])
+
+onMounted(async () => {
+  try { templates.value = await getAvailableTemplates() } catch {}
+})
 
 const form = reactive({
-  expenseType: '',
-  amount: null,
-  expenseDate: '',
+  category: '',
+  totalAmount: null,
   description: '',
+  templateId: null,
   items: [
-    { itemName: '', itemAmount: null, remark: '' }
+    { itemName: '', amount: null }
   ]
 })
 
 const rules = {
-  expenseType: [{ required: true, message: '请选择报销类型', trigger: 'change' }],
-  amount: [{ required: true, message: '请输入报销金额', trigger: 'blur' }],
-  expenseDate: [{ required: true, message: '请选择费用发生日期', trigger: 'change' }],
+  templateId: [{ required: true, message: '请选择审批模板', trigger: 'change' }],
+  category: [{ required: true, message: '请选择报销类型', trigger: 'change' }],
+  totalAmount: [{ required: true, message: '请输入报销金额', trigger: 'blur' }],
   description: [{ required: true, message: '请填写费用说明', trigger: 'blur' }]
 }
 
 function addItem() {
-  form.items.push({ itemName: '', itemAmount: null, remark: '' })
+  form.items.push({ itemName: '', amount: null })
 }
 
 function removeItem(index) {
@@ -163,14 +158,13 @@ async function handleSubmit() {
     submitting.value = true
     try {
       // 过滤空明细行
-      const validItems = form.items.filter(i => i.itemName && i.itemAmount != null)
+      const validItems = form.items.filter(i => i.itemName && i.amount != null)
       const payload = {
-        expenseType: form.expenseType,
-        amount: form.amount,
-        expenseDate: form.expenseDate,
+        category: form.category,
+        totalAmount: form.totalAmount,
         description: form.description,
         items: validItems,
-        attachments: fileList.value.map(f => f.name)
+        templateId: form.templateId
       }
       const result = await submitExpenseReport(payload)
       ElMessage.success('报销申请已提交')
@@ -185,7 +179,7 @@ async function handleSubmit() {
 
 function handleReset() {
   if (formRef.value) formRef.value.resetFields()
-  form.items = [{ itemName: '', itemAmount: null, remark: '' }]
+  form.items = [{ itemName: '', amount: null }]
   fileList.value = []
 }
 </script>

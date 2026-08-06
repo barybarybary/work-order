@@ -184,6 +184,12 @@ const routes = [
         component: () => import('@/views/seal/SealModule.vue'),
         meta: { roles: [ROLE_TYPE.USER, ROLE_TYPE.ENGINEER, ROLE_TYPE.ADMIN] }
       },
+      {
+        path: 'contract',
+        name: 'ContractModule',
+        component: () => import('@/views/contract/ContractModule.vue'),
+        meta: { roles: [ROLE_TYPE.USER, ROLE_TYPE.ENGINEER, ROLE_TYPE.ADMIN] }
+      },
       // ========== 公告 ==========
       {
         path: 'announcements',

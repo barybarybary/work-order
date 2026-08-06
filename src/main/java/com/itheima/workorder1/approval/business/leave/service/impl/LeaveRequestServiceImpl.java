@@ -7,17 +7,24 @@ import com.itheima.workorder1.approval.business.leave.repository.LeaveRequestRep
 import com.itheima.workorder1.approval.business.leave.service.LeaveRequestService;
 import com.itheima.workorder1.approval.dto.ApprovalInstanceVO;
 import com.itheima.workorder1.approval.dto.SubmitApprovalDTO;
+import com.itheima.workorder1.approval.entity.ApprovalInstance;
+import com.itheima.workorder1.approval.repository.ApprovalInstanceRepository;
 import com.itheima.workorder1.approval.service.ApprovalService;
 import com.itheima.workorder1.common.PageResult;
 import com.itheima.workorder1.entity.User;
 import com.itheima.workorder1.repository.UserRepository;
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -29,6 +36,7 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
 
     private final LeaveRequestRepository leaveRepository;
     private final ApprovalService approvalService;
+    private final ApprovalInstanceRepository approvalInstanceRepository;
     private final UserRepository userRepository;
 
     @Override
@@ -75,23 +83,36 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
     @Override
     public PageResult<LeaveRequestVO> findMyLeaves(Long applicantId, Pageable pageable) {
         Page<LeaveRequest> page = leaveRepository.findByApplicantIdOrderByCreatedAtDesc(applicantId, pageable);
+        return toLeaveVOPage(page);
+    }
 
-        Set<Long> userIds = page.getContent().stream()
-                .map(LeaveRequest::getApplicantId).collect(Collectors.toSet());
-        Map<Long, String> userNames = userRepository.findAllById(userIds).stream()
-                .collect(Collectors.toMap(User::getId, User::getUsername, (a, b) -> a));
+    @Override
+    public PageResult<LeaveRequestVO> findAllLeaves(Pageable pageable, String leaveType, String status, String keyword) {
+        Specification<LeaveRequest> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
 
-        var vos = page.getContent().stream().map(r -> {
-            LeaveRequestVO vo = LeaveRequestVO.fromEntity(r);
-            vo.setApplicantName(userNames.getOrDefault(r.getApplicantId(), "未知"));
-            return vo;
-        }).collect(Collectors.toList());
+            if (StringUtils.isNotBlank(leaveType)) {
+                predicates.add(cb.equal(root.get("leaveType"), leaveType));
+            }
+            if (StringUtils.isNotBlank(keyword)) {
+                String pattern = "%" + keyword + "%";
+                // 按原因搜索
+                Predicate reasonLike = cb.like(root.get("reason"), pattern);
+                // 按申请人姓名搜索：先查匹配的 userId，再过滤
+                List<Long> matchedUserIds = userRepository.findByUsernameContaining(keyword).stream()
+                        .map(User::getId).collect(Collectors.toList());
+                if (!matchedUserIds.isEmpty()) {
+                    predicates.add(cb.or(reasonLike, root.get("applicantId").in(matchedUserIds)));
+                } else {
+                    predicates.add(reasonLike);
+                }
+            }
 
-        return PageResult.of(page.map(r -> {
-            LeaveRequestVO vo = LeaveRequestVO.fromEntity(r);
-            vo.setApplicantName(userNames.get(r.getApplicantId()));
-            return vo;
-        }));
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        Page<LeaveRequest> page = leaveRepository.findAll(spec, pageable);
+        return toLeaveVOPage(page);
     }
 
     @Override
@@ -112,6 +133,27 @@ public class LeaveRequestServiceImpl implements LeaveRequestService {
         vo.setApproval(approval);
 
         return vo;
+    }
+
+    /** 统一转换 Page<LeaveRequest> → PageResult<LeaveRequestVO>，并填充申请人姓名 + 审批状态 */
+    private PageResult<LeaveRequestVO> toLeaveVOPage(Page<LeaveRequest> page) {
+        Set<Long> userIds = page.getContent().stream()
+                .map(LeaveRequest::getApplicantId).collect(Collectors.toSet());
+        Map<Long, String> userNames = userRepository.findAllById(userIds).stream()
+                .collect(Collectors.toMap(User::getId, User::getUsername, (a, b) -> a));
+
+        // 批量加载审批实例，获取状态
+        Set<Long> approvalIds = page.getContent().stream()
+                .map(LeaveRequest::getApprovalInstanceId).collect(Collectors.toSet());
+        Map<Long, String> approvalStatuses = approvalInstanceRepository.findAllById(approvalIds).stream()
+                .collect(Collectors.toMap(ApprovalInstance::getId, ApprovalInstance::getStatus, (a, b) -> a));
+
+        return PageResult.of(page.map(r -> {
+            LeaveRequestVO vo = LeaveRequestVO.fromEntity(r);
+            vo.setApplicantName(userNames.getOrDefault(r.getApplicantId(), "未知"));
+            vo.setStatus(approvalStatuses.getOrDefault(r.getApprovalInstanceId(), "DRAFT"));
+            return vo;
+        }));
     }
 
     private String getLeaveTypeName(String type) {

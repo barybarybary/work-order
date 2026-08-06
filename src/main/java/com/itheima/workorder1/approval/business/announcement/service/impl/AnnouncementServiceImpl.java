@@ -40,6 +40,21 @@ public class AnnouncementServiceImpl implements AnnouncementService {
     }
 
     @Override @Transactional
+    public AnnouncementVO updateDraft(Long id, AnnouncementDTO dto, Long publisherId) {
+        Announcement a = repository.findById(id).orElseThrow(() -> new RuntimeException("公告不存在"));
+        if (!"DRAFT".equals(a.getStatus()) && !"REJECTED".equals(a.getStatus())) {
+            throw new RuntimeException("只能修改草稿或已驳回的公告");
+        }
+        if (dto.getTitle() != null) a.setTitle(dto.getTitle());
+        if (dto.getContent() != null) a.setContent(dto.getContent());
+        if (dto.getIsTop() != null) a.setIsTop(dto.getIsTop());
+        a = repository.save(a);
+        AnnouncementVO vo = AnnouncementVO.fromEntity(a);
+        vo.setPublisherName(getName(publisherId));
+        return vo;
+    }
+
+    @Override @Transactional
     public AnnouncementVO submitForApproval(Long id, Long templateId, Long publisherId) {
         Announcement a = repository.findById(id).orElseThrow(() -> new RuntimeException("公告不存在"));
         if (!"DRAFT".equals(a.getStatus())) throw new RuntimeException("只能从草稿状态提交审批");

@@ -8,18 +8,24 @@ import com.itheima.workorder1.approval.business.expense.repository.ExpenseReport
 import com.itheima.workorder1.approval.business.expense.service.ExpenseReportService;
 import com.itheima.workorder1.approval.dto.ApprovalInstanceVO;
 import com.itheima.workorder1.approval.dto.SubmitApprovalDTO;
+import com.itheima.workorder1.approval.entity.ApprovalInstance;
+import com.itheima.workorder1.approval.repository.ApprovalInstanceRepository;
 import com.itheima.workorder1.approval.service.ApprovalService;
 import com.itheima.workorder1.common.PageResult;
 import com.itheima.workorder1.entity.User;
 import com.itheima.workorder1.repository.UserRepository;
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -33,6 +39,7 @@ public class ExpenseReportServiceImpl implements ExpenseReportService {
     private final ExpenseReportRepository reportRepository;
     private final ExpenseItemRepository itemRepository;
     private final ApprovalService approvalService;
+    private final ApprovalInstanceRepository approvalInstanceRepository;
     private final UserRepository userRepository;
 
     @Override
@@ -91,17 +98,36 @@ public class ExpenseReportServiceImpl implements ExpenseReportService {
     @Override
     public PageResult<ExpenseReportVO> findMyReports(Long applicantId, Pageable pageable) {
         Page<ExpenseReport> page = reportRepository.findByApplicantIdOrderByCreatedAtDesc(applicantId, pageable);
+        return toExpenseVOPage(page);
+    }
 
-        Set<Long> userIds = page.getContent().stream()
-                .map(ExpenseReport::getApplicantId).collect(Collectors.toSet());
-        Map<Long, String> userNames = userRepository.findAllById(userIds).stream()
-                .collect(Collectors.toMap(User::getId, User::getUsername, (a, b) -> a));
+    @Override
+    public PageResult<ExpenseReportVO> findAllReports(Pageable pageable, String category, String status, String keyword) {
+        Specification<ExpenseReport> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
 
-        return PageResult.of(page.map(r -> {
-            ExpenseReportVO vo = ExpenseReportVO.fromEntity(r);
-            vo.setApplicantName(userNames.get(r.getApplicantId()));
-            return vo;
-        }));
+            if (StringUtils.isNotBlank(category)) {
+                predicates.add(cb.equal(root.get("category"), category));
+            }
+            if (StringUtils.isNotBlank(keyword)) {
+                String pattern = "%" + keyword + "%";
+                // 按描述搜索
+                Predicate descLike = cb.like(root.get("description"), pattern);
+                // 按申请人姓名搜索：先查匹配的 userId，再过滤
+                List<Long> matchedUserIds = userRepository.findByUsernameContaining(keyword).stream()
+                        .map(User::getId).collect(Collectors.toList());
+                if (!matchedUserIds.isEmpty()) {
+                    predicates.add(cb.or(descLike, root.get("applicantId").in(matchedUserIds)));
+                } else {
+                    predicates.add(descLike);
+                }
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        Page<ExpenseReport> page = reportRepository.findAll(spec, pageable);
+        return toExpenseVOPage(page);
     }
 
     @Override
@@ -126,6 +152,27 @@ public class ExpenseReportServiceImpl implements ExpenseReportService {
         vo.setApproval(approval);
 
         return vo;
+    }
+
+    /** 统一转换 Page<ExpenseReport> → PageResult<ExpenseReportVO>，并填充申请人姓名 + 审批状态 */
+    private PageResult<ExpenseReportVO> toExpenseVOPage(Page<ExpenseReport> page) {
+        Set<Long> userIds = page.getContent().stream()
+                .map(ExpenseReport::getApplicantId).collect(Collectors.toSet());
+        Map<Long, String> userNames = userRepository.findAllById(userIds).stream()
+                .collect(Collectors.toMap(User::getId, User::getUsername, (a, b) -> a));
+
+        // 批量加载审批实例，获取状态
+        Set<Long> approvalIds = page.getContent().stream()
+                .map(ExpenseReport::getApprovalInstanceId).collect(Collectors.toSet());
+        Map<Long, String> approvalStatuses = approvalInstanceRepository.findAllById(approvalIds).stream()
+                .collect(Collectors.toMap(ApprovalInstance::getId, ApprovalInstance::getStatus, (a, b) -> a));
+
+        return PageResult.of(page.map(r -> {
+            ExpenseReportVO vo = ExpenseReportVO.fromEntity(r);
+            vo.setApplicantName(userNames.getOrDefault(r.getApplicantId(), "未知"));
+            vo.setStatus(approvalStatuses.getOrDefault(r.getApprovalInstanceId(), "DRAFT"));
+            return vo;
+        }));
     }
 
     private String getCategoryName(String category) {

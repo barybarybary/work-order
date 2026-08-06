@@ -19,6 +19,8 @@ public class PurchaseRequestVO {
     private String category;
     private BigDecimal totalAmount;
     private String description;
+    /** 审批状态（从 ApprovalInstance 同步） */
+    private String status;
     private List<PurchaseItemVO> items;
     private ApprovalInstanceVO approval;
     private LocalDateTime createdAt;

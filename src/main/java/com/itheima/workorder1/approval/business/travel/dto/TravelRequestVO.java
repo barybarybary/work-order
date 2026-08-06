@@ -22,6 +22,8 @@ public class TravelRequestVO {
     private Double days;
     private BigDecimal budget;
     private String reason;
+    /** 审批状态（从 ApprovalInstance 同步） */
+    private String status;
     private ApprovalInstanceVO approval;
     private LocalDateTime createdAt;
 

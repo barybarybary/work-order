@@ -60,3 +60,6 @@ src/main/resources/application.properties
 
 ### Upload Directory ###
 upload/
+
+# 本地可视化辅助/执行痕迹（不提交）
+.superpowers/

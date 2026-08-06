@@ -4,10 +4,8 @@
       <el-select v-model="filterType" placeholder="报销类型" clearable style="width: 150px" @change="loadList">
         <el-option label="差旅费" value="TRAVEL" />
         <el-option label="交通费" value="TRANSPORT" />
-        <el-option label="餐饮费" value="MEAL" />
         <el-option label="办公用品" value="OFFICE" />
-        <el-option label="业务招待" value="ENTERTAINMENT" />
-        <el-option label="培训费用" value="TRAINING" />
+        <el-option label="招待费" value="ENTERTAIN" />
         <el-option label="其他" value="OTHER" />
       </el-select>
       <el-select v-model="filterStatus" placeholder="状态筛选" clearable style="width: 130px; margin-left: 12px" @change="loadList">
@@ -28,26 +26,26 @@
       <template #header>
         <div class="card-header-row">
           <span>报销记录</span>
-          <span class="total-amount" v-if="totalAmount !== null">
-            筛选合计：<strong>&yen;{{ totalAmount.toLocaleString('zh-CN', { minimumFractionDigits: 2 }) }}</strong>
+          <span class="total-amount" v-if="filteredTotal !== null">
+            筛选合计：<strong>&yen;{{ filteredTotal.toLocaleString('zh-CN', { minimumFractionDigits: 2 }) }}</strong>
           </span>
         </div>
       </template>
 
       <el-table :data="list" border v-loading="loading" empty-text="暂无报销记录" show-summary :summary-method="getSummary">
         <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column v-if="isAdmin" prop="applicantName" label="申请人" width="100" />
         <el-table-column label="报销类型" width="115" align="center">
           <template #default="{ row }">
-            <el-tag :type="typeTagType(row.expenseType)" size="small">{{ typeLabel(row.expenseType) }}</el-tag>
+            <el-tag :type="typeTagType(row.category)" size="small">{{ typeLabel(row.category) }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="description" label="费用说明" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="amount" label="金额(元)" width="120" align="right">
+        <el-table-column prop="totalAmount" label="金额(元)" width="120" align="right">
           <template #default="{ row }">
-            <span class="amount-text">&yen;{{ Number(row.amount).toLocaleString('zh-CN', { minimumFractionDigits: 2 }) }}</span>
+            <span class="amount-text">&yen;{{ Number(row.totalAmount).toLocaleString('zh-CN', { minimumFractionDigits: 2 }) }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="expenseDate" label="发生日期" width="120" />
         <el-table-column label="状态" width="95" align="center">
           <template #default="{ row }">
             <span class="status-text" :style="{ color: statusColor(row.status), background: statusBgColor(row.status) }">
@@ -80,9 +78,13 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
-import { getExpenseReports } from '@/api/expense'
+import { getExpenseReports } from '@/api/business'
 import { extractList, extractTotal } from '@/utils/format'
 import { ElMessage } from 'element-plus'
+import { useUserStore } from '@/store/user'
+
+const userStore = useUserStore()
+const isAdmin = computed(() => userStore.user?.role === 'ADMIN')
 
 const loading = ref(false)
 const list = ref([])
@@ -92,17 +94,17 @@ const filterStatus = ref('')
 const pagination = reactive({ page: 1, pageSize: 10, total: 0 })
 
 // 筛选结果金额合计
-const totalAmount = computed(() => {
+const filteredTotal = computed(() => {
   if (!list.value.length) return null
-  return list.value.reduce((sum, r) => sum + (Number(r.amount) || 0), 0)
+  return list.value.reduce((sum, r) => sum + (Number(r.totalAmount) || 0), 0)
 })
 
 function getSummary({ columns, data }) {
   const sums = []
   columns.forEach((col, idx) => {
     if (idx === 0) { sums[idx] = '合计'; return }
-    if (col.property === 'amount') {
-      sums[idx] = '\u00a5' + data.reduce((s, r) => s + (Number(r.amount) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2 })
+    if (col.property === 'totalAmount') {
+      sums[idx] = '\u00a5' + data.reduce((s, r) => s + (Number(r.totalAmount) || 0), 0).toLocaleString('zh-CN', { minimumFractionDigits: 2 })
       return
     }
     sums[idx] = ''
@@ -112,11 +114,11 @@ function getSummary({ columns, data }) {
 
 // ---- 类型映射 ----
 function typeLabel(val) {
-  const map = { TRAVEL: '差旅费', TRANSPORT: '交通费', MEAL: '餐饮费', OFFICE: '办公用品', ENTERTAINMENT: '业务招待', TRAINING: '培训费用', OTHER: '其他' }
+  const map = { TRAVEL: '差旅费', TRANSPORT: '交通费', OFFICE: '办公用品', ENTERTAIN: '招待费', OTHER: '其他' }
   return map[val] || val || '-'
 }
 function typeTagType(val) {
-  const map = { TRAVEL: '', TRANSPORT: 'success', MEAL: 'warning', OFFICE: 'info', ENTERTAINMENT: 'danger', TRAINING: '', OTHER: 'info' }
+  const map = { TRAVEL: '', TRANSPORT: 'success', OFFICE: 'info', ENTERTAIN: 'danger', OTHER: 'info' }
   return map[val] || ''
 }
 
@@ -142,7 +144,7 @@ async function loadList() {
       size: pagination.pageSize
     }
     if (keyword.value) params.keyword = keyword.value
-    if (filterType.value) params.expenseType = filterType.value
+    if (filterType.value) params.category = filterType.value
     if (filterStatus.value) params.status = filterStatus.value
 
     const res = await getExpenseReports(params)

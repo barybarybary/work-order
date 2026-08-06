@@ -4,6 +4,11 @@
       <el-tab-pane label="新建加班" name="apply">
         <div class="apply-form" style="max-width: 720px">
           <el-form ref="formRef" :model="form" :rules="rules" label-width="110px">
+            <el-form-item label="审批模板" prop="templateId">
+              <el-select v-model="form.templateId" placeholder="请选择审批模板" style="width:100%">
+                <el-option v-for="t in templates" :key="t.id" :label="t.name" :value="t.id" />
+              </el-select>
+            </el-form-item>
             <el-form-item label="加班日期" prop="overtimeDate">
               <el-date-picker v-model="form.overtimeDate" type="date" value-format="YYYY-MM-DD" style="width:100%" />
             </el-form-item>
@@ -32,6 +37,7 @@
         </div>
         <el-table :data="list" border size="small" v-loading="loadingList" @row-click="r=>viewDetail(r.id)">
           <el-table-column prop="id" label="ID" width="65" />
+          <el-table-column v-if="isAdmin" prop="applicantName" label="申请人" width="90" />
           <el-table-column prop="overtimeDate" label="日期" width="110" />
           <el-table-column label="时间段" width="145"><template #default="{row}">{{row.startTime}} - {{row.endTime}}</template></el-table-column>
           <el-table-column label="时长" width="75" align="center"><template #default="{row}">{{row.hours}}h</template></el-table-column>
@@ -66,16 +72,23 @@
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { submitOvertimeRequest, getOvertimeRequests, getOvertimeDetail } from '@/api/business'
+import { getAvailableTemplates } from '@/api/approval'
 import { extractList, extractTotal } from '@/utils/format'
 import { ElMessage } from 'element-plus'
+import { useUserStore } from '@/store/user'
 import ApprovalSteps from '@/components/ApprovalSteps.vue'
 import StatusDot from '../leave/StatusDot.vue'
 
 const route = useRoute()
+const userStore = useUserStore()
+const isAdmin = computed(() => userStore.user?.role === 'ADMIN')
 const activeTab = ref('list'); const formRef=ref(null); const submitting=ref(false); const loadingList=ref(false); const loadingDetail=ref(false)
-const form = reactive({ overtimeDate:'', startTime:'', endTime:'', reason:'' })
-const rules = { overtimeDate:[{required:true}], startTime:[{required:true}], endTime:[{required:true}], reason:[{required:true}] }
+const form = reactive({ templateId: null, overtimeDate:'', startTime:'', endTime:'', reason:'' })
+const rules = { templateId:[{required:true,message:'请选择审批模板'}], overtimeDate:[{required:true}], startTime:[{required:true}], endTime:[{required:true}], reason:[{required:true}] }
 const list=ref([]), filterStatus=ref(''), pageNum=ref(1), pageSize=ref(10), pageTotal=ref(0), detailId=ref(null), detail=ref(null)
+const templates = ref([])
+
+onMounted(async () => { try { templates.value = await getAvailableTemplates() } catch { /* ignore */ } })
 
 const calculatedHours = computed(()=>{
   if(form.startTime && form.endTime){

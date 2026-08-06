@@ -24,7 +24,9 @@ public class LeaveRequestVO {
     private LocalDate endDate;
     private Double days;
     private String reason;
-    /** 审批实例详情（含审批进度） */
+    /** 审批状态（从 ApprovalInstance 同步） */
+    private String status;
+    /** 审批实例详情（含审批进度，仅详情接口填充） */
     private ApprovalInstanceVO approval;
     private LocalDateTime createdAt;
 

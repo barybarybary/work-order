@@ -55,7 +55,8 @@ export function getWorkOrderAttachments(workOrderId) {
 
 /**
  * 删除工单附件
+ * DELETE /api/work-orders/{workOrderId}/attachments/{attachmentId}
  */
-export function deleteWorkOrderAttachment(attachmentId) {
-  return service.delete(`/attachments/${attachmentId}`)
+export function deleteWorkOrderAttachment(workOrderId, attachmentId) {
+  return service.delete(`/work-orders/${workOrderId}/attachments/${attachmentId}`)
 }

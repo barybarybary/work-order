@@ -13,6 +13,9 @@ public interface LeaveRequestService {
     /** 我的请假列表 */
     PageResult<LeaveRequestVO> findMyLeaves(Long applicantId, Pageable pageable);
 
+    /** 管理员：查看全部请假记录（可选筛选） */
+    PageResult<LeaveRequestVO> findAllLeaves(Pageable pageable, String leaveType, String status, String keyword);
+
     /** 请假详情（含审批进度） */
     LeaveRequestVO findById(Long id, Long currentUserId);
 }

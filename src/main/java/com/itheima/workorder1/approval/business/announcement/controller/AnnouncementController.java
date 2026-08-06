@@ -45,6 +45,13 @@ public class AnnouncementController {
         return Result.ok(service.saveDraft(dto, uid(a)));
     }
 
+    /** 更新草稿 */
+    @PutMapping("/{id}")
+    public Result<AnnouncementVO> updateDraft(@PathVariable Long id,
+            @Valid @RequestBody AnnouncementDTO dto, Authentication a) {
+        return Result.ok(service.updateDraft(id, dto, uid(a)));
+    }
+
     /** 提交审批 */
     @PutMapping("/{id}/submit")
     public Result<AnnouncementVO> submit(@PathVariable Long id,

@@ -40,6 +40,17 @@ service.interceptors.response.use(
     // #region debug-point H4:api-error
     console.error('[DEBUG-H4] API请求失败:', error.message, error)
     // #endregion
+    if (error.response) {
+      const { status, data } = error.response
+      if (status === 401) {
+        const userStore = useUserStore()
+        userStore.logout()
+        router.push('/login')
+        return Promise.reject(data?.message || '未登录或登录已过期')
+      }
+      // 提取后端返回的 message
+      return Promise.reject(data?.message || error.message || '请求失败')
+    }
     return Promise.reject(error.message || '请求失败')
   }
 )

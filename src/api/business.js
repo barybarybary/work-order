@@ -30,6 +30,12 @@ export function submitSealRequest(data) { return service.post('/seal/requests', 
 export function getSealRequests(params) { return service.get('/seal/requests', { params }) }
 export function getSealDetail(id) { return service.get(`/seal/requests/${id}`) }
 
+// ==================== 合同（4个） ====================
+export function submitContractRequest(data) { return service.post('/contract/requests', data) }
+export function getContractRequests(params) { return service.get('/contract/requests', { params }) }
+export function getAllContractRequests(params) { return service.get('/contract/requests/all', { params }) }
+export function getContractDetail(id) { return service.get(`/contract/requests/${id}`) }
+
 // ==================== 公告（5个） ====================
 export function getPublishedAnnouncements(params) { return service.get('/announcements/published', { params }) }
 export function getMyAnnouncements(params) { return service.get('/announcements/mine', { params }) }

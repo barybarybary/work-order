@@ -88,6 +88,14 @@ public class KnowledgeAdminController {
         return Result.ok(AttachmentVO.fromKnowledge(att));
     }
 
+    /** 查询文章附件列表 */
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/{id}/attachments")
+    public Result<List<AttachmentVO>> listAttachments(@PathVariable Long id) {
+        List<KnowledgeAttachment> atts = attachmentRepository.findByArticleId(id);
+        return Result.ok(atts.stream().map(AttachmentVO::fromKnowledge).toList());
+    }
+
     /** 删除附件 */
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}/attachments/{attId}")

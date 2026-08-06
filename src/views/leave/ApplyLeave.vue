@@ -6,6 +6,12 @@
       </template>
 
       <el-form ref="formRef" :model="form" :rules="rules" label-width="110px" size="default" style="max-width: 680px">
+        <el-form-item label="审批模板" prop="templateId">
+          <el-select v-model="form.templateId" placeholder="请选择审批模板" style="width: 100%">
+            <el-option v-for="t in templates" :key="t.id" :label="t.name" :value="t.id" />
+          </el-select>
+        </el-form-item>
+
         <el-form-item label="请假类型" prop="leaveType">
           <el-select v-model="form.leaveType" placeholder="请选择请假类型" style="width: 100%">
             <el-option label="事假" value="PERSONAL" />
@@ -17,22 +23,22 @@
           </el-select>
         </el-form-item>
 
-        <el-form-item label="开始时间" prop="startDate">
+        <el-form-item label="开始日期" prop="startDate">
           <el-date-picker
             v-model="form.startDate"
-            type="datetime"
-            placeholder="选择开始时间"
-            value-format="YYYY-MM-DD HH:mm:ss"
+            type="date"
+            placeholder="选择开始日期"
+            value-format="YYYY-MM-DD"
             style="width: 100%"
           />
         </el-form-item>
 
-        <el-form-item label="结束时间" prop="endDate">
+        <el-form-item label="结束日期" prop="endDate">
           <el-date-picker
             v-model="form.endDate"
-            type="datetime"
-            placeholder="选择结束时间"
-            value-format="YYYY-MM-DD HH:mm:ss"
+            type="date"
+            placeholder="选择结束日期"
+            value-format="YYYY-MM-DD"
             style="width: 100%"
           />
         </el-form-item>
@@ -78,17 +84,24 @@
 </template>
 
 <script setup>
-import { ref, reactive, watch } from 'vue'
+import { ref, reactive, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { submitLeaveRequest } from '@/api/leave'
+import { submitLeaveRequest } from '@/api/business'
+import { getAvailableTemplates } from '@/api/approval'
 import { ElMessage } from 'element-plus'
 
 const router = useRouter()
 const formRef = ref(null)
 const submitting = ref(false)
 const fileList = ref([])
+const templates = ref([])
+
+onMounted(async () => {
+  try { templates.value = await getAvailableTemplates() } catch {}
+})
 
 const form = reactive({
+  templateId: null,
   leaveType: '',
   startDate: '',
   endDate: '',
@@ -97,9 +110,10 @@ const form = reactive({
 })
 
 const rules = {
+  templateId: [{ required: true, message: '请选择审批模板', trigger: 'change' }],
   leaveType: [{ required: true, message: '请选择请假类型', trigger: 'change' }],
-  startDate: [{ required: true, message: '请选择开始时间', trigger: 'change' }],
-  endDate: [{ required: true, message: '请选择结束时间', trigger: 'change' }],
+  startDate: [{ required: true, message: '请选择开始日期', trigger: 'change' }],
+  endDate: [{ required: true, message: '请选择结束日期', trigger: 'change' }],
   reason: [{ required: true, message: '请填写请假原因', trigger: 'blur' }]
 }
 
@@ -128,12 +142,12 @@ async function handleSubmit() {
     submitting.value = true
     try {
       const payload = {
+        templateId: form.templateId,
         leaveType: form.leaveType,
         startDate: form.startDate,
         endDate: form.endDate,
         days: form.days,
-        reason: form.reason,
-        attachments: fileList.value.map(f => f.name)
+        reason: form.reason
       }
       const result = await submitLeaveRequest(payload)
       ElMessage.success('请假申请已提交')

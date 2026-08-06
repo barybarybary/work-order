@@ -30,6 +30,9 @@ public interface UserRepository extends JpaRepository<User, Long>,
     /** 判断邮箱是否被其他用户占用 */
     boolean existsByEmailAndIdNot(String email, Long id);
 
+    /** 按用户名模糊查询 */
+    List<User> findByUsernameContaining(String keyword);
+
     /** 按角色和账号状态查询 */
     List<User> findByRoleAndAccountStatus(String role, String accountStatus);
 }

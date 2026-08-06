@@ -42,6 +42,11 @@ export function rejectRecord(id, data) {
   return service.put(`/approval/records/${id}/reject`, data)
 }
 
+/** 获取可用模板列表（供业务模块选择） */
+export function getAvailableTemplates() {
+  return service.get('/approval/templates')
+}
+
 // ==================== 管理端模板接口 ====================
 
 /** 获取模板列表 */

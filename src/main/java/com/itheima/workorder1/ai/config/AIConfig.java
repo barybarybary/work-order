@@ -20,7 +20,7 @@ public class AIConfig {
     public ChatClient chatClient(ChatModel chatModel, List<ToolCallback> toolCallbacks) {
         String today = java.time.LocalDate.now().toString();
         String systemPrompt = """
-                你是一个企业工单管理系统（企业服务台）的智能助手，名字叫"小服"。
+                你是一个企业工单管理系统（企协 OfficeHub）的智能助手，名字叫"小服"。
                 今天是 %s。
 
                 ## 你的职责

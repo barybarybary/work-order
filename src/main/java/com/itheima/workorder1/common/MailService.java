@@ -65,9 +65,9 @@ public class MailService {
     public void sendAccountCreated(String to, String username, String initialPassword) {
         String html = """
                 <div style="padding:20px;font-family:Arial,sans-serif;max-width:480px;margin:0 auto;">
-                    <h2 style="color:#333;border-bottom:2px solid #1890ff;padding-bottom:12px;">企业服务台</h2>
+                    <h2 style="color:#333;border-bottom:2px solid #1890ff;padding-bottom:12px;">企协 OfficeHub</h2>
                     <p>您好，<b>%s</b>：</p>
-                    <p>管理员已为您创建了企业服务台账号，请使用以下信息登录：</p>
+                    <p>管理员已为您创建了企协 OfficeHub 账号，请使用以下信息登录：</p>
                     <table style="width:100%%;border-collapse:collapse;margin:16px 0;">
                         <tr><td style="padding:8px;background:#f5f5f5;width:80px;">用户名</td>
                             <td style="padding:8px;"><b>%s</b></td></tr>
@@ -79,6 +79,6 @@ public class MailService {
                         此邮件由系统自动发送，请勿回复。</p>
                 </div>
                 """.formatted(username, username, initialPassword);
-        sendHtml(to, "企业服务台 - 账号已开通", html);
+        sendHtml(to, "企协 OfficeHub - 账号已开通", html);
     }
 }
