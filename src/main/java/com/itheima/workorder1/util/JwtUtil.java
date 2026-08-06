@@ -21,14 +21,15 @@ public class JwtUtil {
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
-    /** 生成 Access Token（12 小时有效） */
-    public String generateToken(Long userId, String role) {
+    /** 生成 Access Token（12 小时有效），tenantId 为 null（平台管理员）时存空串 */
+    public String generateToken(Long userId, String role, Long tenantId) {
         Date now = new Date();
         Date exp = new Date(now.getTime() + 12 * 3600 * 1000L);
 
         return Jwts.builder()
                 .subject(String.valueOf(userId))
                 .claim("role", role)
+                .claim("tenantId", tenantId == null ? "" : String.valueOf(tenantId))
                 .issuedAt(now)
                 .expiration(exp)
                 .signWith(key)
@@ -52,6 +53,12 @@ public class JwtUtil {
     /** 从 Token 提取角色 */
     public String getRole(String token) {
         return parseToken(token).get("role", String.class);
+    }
+
+    /** 从 Token 提取租户ID（无租户返回 null） */
+    public Long getTenantId(String token) {
+        String v = parseToken(token).get("tenantId", String.class);
+        return (v == null || v.isBlank()) ? null : Long.valueOf(v);
     }
 
     /** 校验 Token 是否有效（不抛异常即有效） */

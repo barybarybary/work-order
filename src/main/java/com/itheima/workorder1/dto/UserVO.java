@@ -20,6 +20,7 @@ public class UserVO {
     private String email;
     private String department;
     private String role;
+    private Long tenantId;
     private String accountStatus;
     private String phone;
     private String avatar;
@@ -32,6 +33,7 @@ public class UserVO {
         vo.setEmail(user.getEmail());
         vo.setDepartment(user.getDepartment());
         vo.setRole(user.getRole());
+        vo.setTenantId(user.getTenantId());
         vo.setAccountStatus(user.getAccountStatus());
         vo.setPhone(user.getPhone());
         vo.setAvatar(user.getAvatar());

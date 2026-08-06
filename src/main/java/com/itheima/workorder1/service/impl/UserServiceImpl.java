@@ -3,7 +3,9 @@ package com.itheima.workorder1.service.impl;
 import com.itheima.workorder1.common.MailService;
 import com.itheima.workorder1.common.PageResult;
 import com.itheima.workorder1.dto.*;
+import com.itheima.workorder1.entity.Tenant;
 import com.itheima.workorder1.entity.User;
+import com.itheima.workorder1.repository.TenantRepository;
 import com.itheima.workorder1.repository.UserRepository;
 import com.itheima.workorder1.service.OperationLogService;
 import com.itheima.workorder1.service.UserService;
@@ -41,6 +43,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
+    private final TenantRepository tenantRepository;
     private final PasswordEncoder passwordEncoder;
     private final MailService mailService;
     private final RedisTemplate<String, Object> redisTemplate;
@@ -135,6 +138,17 @@ public class UserServiceImpl implements UserService {
                     return new RuntimeException("用户名或密码错误");
                 });
 
+        // 企业码校验：填了企业码则必须匹配用户所属租户
+        if (StringUtils.isNotBlank(dto.getTenantCode())) {
+            Tenant tenant = tenantRepository.findByCode(dto.getTenantCode())
+                    .orElseThrow(() -> new RuntimeException("企业不存在: " + dto.getTenantCode()));
+            if (!tenant.getId().equals(user.getTenantId())) {
+                log.warn("登录失败-账号不属于该企业: username={}, tenantCode={}",
+                        user.getUsername(), dto.getTenantCode());
+                throw new RuntimeException("该账号不属于该企业");
+            }
+        }
+
         log.info("查找到用户: id={}, username={}, status={}",
                 user.getId(), user.getUsername(), user.getAccountStatus());
 
@@ -149,7 +163,7 @@ public class UserServiceImpl implements UserService {
         }
 
         // 生成 JWT Token（自包含，不依赖 Redis）并存入 Redis 作为 fallback
-        String token = jwtUtil.generateToken(user.getId(), user.getRole());
+        String token = jwtUtil.generateToken(user.getId(), user.getRole(), user.getTenantId());
         redisTemplate.opsForValue().set(TOKEN_PREFIX + token, user.getId(), TOKEN_TTL);
 
         operationLogService.log(user.getId(), user.getUsername(), "USER_LOGIN", "SYSTEM", null, "用户登录");
