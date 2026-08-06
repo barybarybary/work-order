@@ -6,6 +6,9 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.Filter;
+import org.hibernate.annotations.FilterDef;
+import org.hibernate.annotations.ParamDef;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
@@ -19,6 +22,8 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Entity
 @Table(name = "user")
+@FilterDef(name = "tenantFilter", parameters = @ParamDef(name = "tenantId", type = Long.class))
+@Filter(name = "tenantFilter", condition = "tenant_id = :tenantId")
 public class User {
 
     /** 主键 */
@@ -68,6 +73,9 @@ public class User {
     @Column(nullable = false, length = 10)
     @Builder.Default
     private String accountStatus = "ENABLED";
+
+    /** 租户ID（null = 平台管理员） */
+    private Long tenantId;
 
     /** 创建时间 */
     @CreationTimestamp

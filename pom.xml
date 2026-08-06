@@ -145,6 +145,12 @@
             <artifactId>flyway-mysql</artifactId>
         </dependency>
 
+        <!-- Spring AOP（租户隔离切面） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-aop</artifactId>
+        </dependency>
+
         <!-- Test -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
