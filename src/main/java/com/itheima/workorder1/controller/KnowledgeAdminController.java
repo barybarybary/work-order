@@ -92,7 +92,7 @@ public class KnowledgeAdminController {
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/{id}/attachments")
     public Result<List<AttachmentVO>> listAttachments(@PathVariable Long id) {
-        List<KnowledgeAttachment> atts = attachmentRepository.findByArticleId(id);
+        List<KnowledgeAttachment> atts = attachmentRepository.findByArticleIdOrderByCreatedAtAsc(id);
         return Result.ok(atts.stream().map(AttachmentVO::fromKnowledge).toList());
     }
 
