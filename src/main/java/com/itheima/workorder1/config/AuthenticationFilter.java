@@ -85,26 +85,36 @@ public class AuthenticationFilter extends OncePerRequestFilter {
             }
         }
 
-        if (userId != null) {
-            Optional<User> userOpt = userRepository.findById(userId);
-            if (userOpt.isPresent()) {
-                User user = userOpt.get();
-                // 禁用用户不允许通过认证
-                if (!"ENABLED".equals(user.getAccountStatus())) {
-                    log.debug("用户已禁用，拒绝认证: userId={}", userId);
-                    chain.doFilter(request, response);
-                    return;
+        boolean authenticated = false;
+        try {
+            if (userId != null) {
+                Optional<User> userOpt = userRepository.findById(userId);
+                if (userOpt.isPresent()) {
+                    User user = userOpt.get();
+                    if ("ENABLED".equals(user.getAccountStatus())) {
+                        // 注入租户上下文：数据库用户为唯一权威来源
+                        TenantContext.setTenantId(user.getTenantId());
+                        String role = "ROLE_" + user.getRole();
+                        UsernamePasswordAuthenticationToken auth =
+                                new UsernamePasswordAuthenticationToken(
+                                        userId, null,
+                                        Collections.singletonList(new SimpleGrantedAuthority(role)));
+                        SecurityContextHolder.getContext().setAuthentication(auth);
+                        authenticated = true;
+                        log.debug("认证完成: userId={}, role={}, tenantId={}",
+                                userId, role, user.getTenantId());
+                    } else {
+                        log.debug("用户已禁用，拒绝认证: userId={}", userId);
+                    }
                 }
-                String role = "ROLE_" + user.getRole();
-                UsernamePasswordAuthenticationToken auth =
-                        new UsernamePasswordAuthenticationToken(
-                                userId, null,
-                                Collections.singletonList(new SimpleGrantedAuthority(role)));
-                SecurityContextHolder.getContext().setAuthentication(auth);
-                log.debug("认证完成: userId={}, role={}", userId, role);
+            }
+            chain.doFilter(request, response);
+        } finally {
+            // 无论成功失败，清理线程租户上下文，防止线程池串号
+            TenantContext.clear();
+            if (authenticated) {
+                SecurityContextHolder.clearContext();
             }
         }
-
-        chain.doFilter(request, response);
     }
 }
